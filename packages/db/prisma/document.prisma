@@ -21,6 +21,8 @@ model Document {
   originalName String
   storageKey   String
   size         Int
+  version      Int                  @default(1)
+  isLatest     Boolean              @default(true)
   status       DOCUMENT_STATUS      @default(PROCESSING)
   errorCode    DOCUMENT_ERROR_CODE?
   errorMessage String?
@@ -31,6 +33,7 @@ model Document {
   chunks DocumentChunk[]
   chats  ChatDocument[]
 
+  @@index([userId, originalName])
   @@map("document")
 }
 

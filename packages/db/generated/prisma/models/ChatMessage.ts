@@ -47,6 +47,7 @@ export type ChatMessageCountAggregateOutputType = {
   chatId: number
   role: number
   message: number
+  citations: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -76,6 +77,7 @@ export type ChatMessageCountAggregateInputType = {
   chatId?: true
   role?: true
   message?: true
+  citations?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -158,6 +160,7 @@ export type ChatMessageGroupByOutputType = {
   chatId: string
   role: $Enums.MessageRole
   message: string
+  citations: runtime.JsonValue | null
   createdAt: Date
   updatedAt: Date
   _count: ChatMessageCountAggregateOutputType | null
@@ -188,6 +191,7 @@ export type ChatMessageWhereInput = {
   chatId?: Prisma.StringFilter<"ChatMessage"> | string
   role?: Prisma.EnumMessageRoleFilter<"ChatMessage"> | $Enums.MessageRole
   message?: Prisma.StringFilter<"ChatMessage"> | string
+  citations?: Prisma.JsonNullableFilter<"ChatMessage">
   createdAt?: Prisma.DateTimeFilter<"ChatMessage"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"ChatMessage"> | Date | string
   chats?: Prisma.XOR<Prisma.ChatScalarRelationFilter, Prisma.ChatWhereInput>
@@ -198,6 +202,7 @@ export type ChatMessageOrderByWithRelationInput = {
   chatId?: Prisma.SortOrder
   role?: Prisma.SortOrder
   message?: Prisma.SortOrder
+  citations?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   chats?: Prisma.ChatOrderByWithRelationInput
@@ -211,6 +216,7 @@ export type ChatMessageWhereUniqueInput = Prisma.AtLeast<{
   chatId?: Prisma.StringFilter<"ChatMessage"> | string
   role?: Prisma.EnumMessageRoleFilter<"ChatMessage"> | $Enums.MessageRole
   message?: Prisma.StringFilter<"ChatMessage"> | string
+  citations?: Prisma.JsonNullableFilter<"ChatMessage">
   createdAt?: Prisma.DateTimeFilter<"ChatMessage"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"ChatMessage"> | Date | string
   chats?: Prisma.XOR<Prisma.ChatScalarRelationFilter, Prisma.ChatWhereInput>
@@ -221,6 +227,7 @@ export type ChatMessageOrderByWithAggregationInput = {
   chatId?: Prisma.SortOrder
   role?: Prisma.SortOrder
   message?: Prisma.SortOrder
+  citations?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.ChatMessageCountOrderByAggregateInput
@@ -236,6 +243,7 @@ export type ChatMessageScalarWhereWithAggregatesInput = {
   chatId?: Prisma.StringWithAggregatesFilter<"ChatMessage"> | string
   role?: Prisma.EnumMessageRoleWithAggregatesFilter<"ChatMessage"> | $Enums.MessageRole
   message?: Prisma.StringWithAggregatesFilter<"ChatMessage"> | string
+  citations?: Prisma.JsonNullableWithAggregatesFilter<"ChatMessage">
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"ChatMessage"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"ChatMessage"> | Date | string
 }
@@ -244,6 +252,7 @@ export type ChatMessageCreateInput = {
   id?: string
   role: $Enums.MessageRole
   message?: string
+  citations?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
   chats: Prisma.ChatCreateNestedOneWithoutMessagesInput
@@ -254,6 +263,7 @@ export type ChatMessageUncheckedCreateInput = {
   chatId: string
   role: $Enums.MessageRole
   message?: string
+  citations?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -262,6 +272,7 @@ export type ChatMessageUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   role?: Prisma.EnumMessageRoleFieldUpdateOperationsInput | $Enums.MessageRole
   message?: Prisma.StringFieldUpdateOperationsInput | string
+  citations?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   chats?: Prisma.ChatUpdateOneRequiredWithoutMessagesNestedInput
@@ -272,6 +283,7 @@ export type ChatMessageUncheckedUpdateInput = {
   chatId?: Prisma.StringFieldUpdateOperationsInput | string
   role?: Prisma.EnumMessageRoleFieldUpdateOperationsInput | $Enums.MessageRole
   message?: Prisma.StringFieldUpdateOperationsInput | string
+  citations?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -281,6 +293,7 @@ export type ChatMessageCreateManyInput = {
   chatId: string
   role: $Enums.MessageRole
   message?: string
+  citations?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -289,6 +302,7 @@ export type ChatMessageUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   role?: Prisma.EnumMessageRoleFieldUpdateOperationsInput | $Enums.MessageRole
   message?: Prisma.StringFieldUpdateOperationsInput | string
+  citations?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -298,6 +312,7 @@ export type ChatMessageUncheckedUpdateManyInput = {
   chatId?: Prisma.StringFieldUpdateOperationsInput | string
   role?: Prisma.EnumMessageRoleFieldUpdateOperationsInput | $Enums.MessageRole
   message?: Prisma.StringFieldUpdateOperationsInput | string
+  citations?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -317,6 +332,7 @@ export type ChatMessageCountOrderByAggregateInput = {
   chatId?: Prisma.SortOrder
   role?: Prisma.SortOrder
   message?: Prisma.SortOrder
+  citations?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -389,6 +405,7 @@ export type ChatMessageCreateWithoutChatsInput = {
   id?: string
   role: $Enums.MessageRole
   message?: string
+  citations?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -397,6 +414,7 @@ export type ChatMessageUncheckedCreateWithoutChatsInput = {
   id?: string
   role: $Enums.MessageRole
   message?: string
+  citations?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -435,6 +453,7 @@ export type ChatMessageScalarWhereInput = {
   chatId?: Prisma.StringFilter<"ChatMessage"> | string
   role?: Prisma.EnumMessageRoleFilter<"ChatMessage"> | $Enums.MessageRole
   message?: Prisma.StringFilter<"ChatMessage"> | string
+  citations?: Prisma.JsonNullableFilter<"ChatMessage">
   createdAt?: Prisma.DateTimeFilter<"ChatMessage"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"ChatMessage"> | Date | string
 }
@@ -443,6 +462,7 @@ export type ChatMessageCreateManyChatsInput = {
   id?: string
   role: $Enums.MessageRole
   message?: string
+  citations?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -451,6 +471,7 @@ export type ChatMessageUpdateWithoutChatsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   role?: Prisma.EnumMessageRoleFieldUpdateOperationsInput | $Enums.MessageRole
   message?: Prisma.StringFieldUpdateOperationsInput | string
+  citations?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -459,6 +480,7 @@ export type ChatMessageUncheckedUpdateWithoutChatsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   role?: Prisma.EnumMessageRoleFieldUpdateOperationsInput | $Enums.MessageRole
   message?: Prisma.StringFieldUpdateOperationsInput | string
+  citations?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -467,6 +489,7 @@ export type ChatMessageUncheckedUpdateManyWithoutChatsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   role?: Prisma.EnumMessageRoleFieldUpdateOperationsInput | $Enums.MessageRole
   message?: Prisma.StringFieldUpdateOperationsInput | string
+  citations?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -478,6 +501,7 @@ export type ChatMessageSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   chatId?: boolean
   role?: boolean
   message?: boolean
+  citations?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   chats?: boolean | Prisma.ChatDefaultArgs<ExtArgs>
@@ -488,6 +512,7 @@ export type ChatMessageSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   chatId?: boolean
   role?: boolean
   message?: boolean
+  citations?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   chats?: boolean | Prisma.ChatDefaultArgs<ExtArgs>
@@ -498,6 +523,7 @@ export type ChatMessageSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   chatId?: boolean
   role?: boolean
   message?: boolean
+  citations?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   chats?: boolean | Prisma.ChatDefaultArgs<ExtArgs>
@@ -508,11 +534,12 @@ export type ChatMessageSelectScalar = {
   chatId?: boolean
   role?: boolean
   message?: boolean
+  citations?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type ChatMessageOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "chatId" | "role" | "message" | "createdAt" | "updatedAt", ExtArgs["result"]["chatMessage"]>
+export type ChatMessageOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "chatId" | "role" | "message" | "citations" | "createdAt" | "updatedAt", ExtArgs["result"]["chatMessage"]>
 export type ChatMessageInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   chats?: boolean | Prisma.ChatDefaultArgs<ExtArgs>
 }
@@ -533,6 +560,7 @@ export type $ChatMessagePayload<ExtArgs extends runtime.Types.Extensions.Interna
     chatId: string
     role: $Enums.MessageRole
     message: string
+    citations: runtime.JsonValue | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["chatMessage"]>
@@ -963,6 +991,7 @@ export interface ChatMessageFieldRefs {
   readonly chatId: Prisma.FieldRef<"ChatMessage", 'String'>
   readonly role: Prisma.FieldRef<"ChatMessage", 'MessageRole'>
   readonly message: Prisma.FieldRef<"ChatMessage", 'String'>
+  readonly citations: Prisma.FieldRef<"ChatMessage", 'Json'>
   readonly createdAt: Prisma.FieldRef<"ChatMessage", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"ChatMessage", 'DateTime'>
 }

@@ -7,8 +7,9 @@ model ChatMessage {
   id     String @id @default(cuid())
   chatId String
 
-  role    MessageRole
-  message String      @default("")
+  role      MessageRole
+  message   String      @default("")
+  citations Json?
 
   chats Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
 

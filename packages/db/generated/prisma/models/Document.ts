@@ -28,10 +28,12 @@ export type AggregateDocument = {
 
 export type DocumentAvgAggregateOutputType = {
   size: number | null
+  version: number | null
 }
 
 export type DocumentSumAggregateOutputType = {
   size: number | null
+  version: number | null
 }
 
 export type DocumentMinAggregateOutputType = {
@@ -41,6 +43,8 @@ export type DocumentMinAggregateOutputType = {
   originalName: string | null
   storageKey: string | null
   size: number | null
+  version: number | null
+  isLatest: boolean | null
   status: $Enums.DOCUMENT_STATUS | null
   errorCode: $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage: string | null
@@ -55,6 +59,8 @@ export type DocumentMaxAggregateOutputType = {
   originalName: string | null
   storageKey: string | null
   size: number | null
+  version: number | null
+  isLatest: boolean | null
   status: $Enums.DOCUMENT_STATUS | null
   errorCode: $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage: string | null
@@ -69,6 +75,8 @@ export type DocumentCountAggregateOutputType = {
   originalName: number
   storageKey: number
   size: number
+  version: number
+  isLatest: number
   status: number
   errorCode: number
   errorMessage: number
@@ -80,10 +88,12 @@ export type DocumentCountAggregateOutputType = {
 
 export type DocumentAvgAggregateInputType = {
   size?: true
+  version?: true
 }
 
 export type DocumentSumAggregateInputType = {
   size?: true
+  version?: true
 }
 
 export type DocumentMinAggregateInputType = {
@@ -93,6 +103,8 @@ export type DocumentMinAggregateInputType = {
   originalName?: true
   storageKey?: true
   size?: true
+  version?: true
+  isLatest?: true
   status?: true
   errorCode?: true
   errorMessage?: true
@@ -107,6 +119,8 @@ export type DocumentMaxAggregateInputType = {
   originalName?: true
   storageKey?: true
   size?: true
+  version?: true
+  isLatest?: true
   status?: true
   errorCode?: true
   errorMessage?: true
@@ -121,6 +135,8 @@ export type DocumentCountAggregateInputType = {
   originalName?: true
   storageKey?: true
   size?: true
+  version?: true
+  isLatest?: true
   status?: true
   errorCode?: true
   errorMessage?: true
@@ -222,6 +238,8 @@ export type DocumentGroupByOutputType = {
   originalName: string
   storageKey: string
   size: number
+  version: number
+  isLatest: boolean
   status: $Enums.DOCUMENT_STATUS
   errorCode: $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage: string | null
@@ -259,6 +277,8 @@ export type DocumentWhereInput = {
   originalName?: Prisma.StringFilter<"Document"> | string
   storageKey?: Prisma.StringFilter<"Document"> | string
   size?: Prisma.IntFilter<"Document"> | number
+  version?: Prisma.IntFilter<"Document"> | number
+  isLatest?: Prisma.BoolFilter<"Document"> | boolean
   status?: Prisma.EnumDOCUMENT_STATUSFilter<"Document"> | $Enums.DOCUMENT_STATUS
   errorCode?: Prisma.EnumDOCUMENT_ERROR_CODENullableFilter<"Document"> | $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: Prisma.StringNullableFilter<"Document"> | string | null
@@ -276,6 +296,8 @@ export type DocumentOrderByWithRelationInput = {
   originalName?: Prisma.SortOrder
   storageKey?: Prisma.SortOrder
   size?: Prisma.SortOrder
+  version?: Prisma.SortOrder
+  isLatest?: Prisma.SortOrder
   status?: Prisma.SortOrder
   errorCode?: Prisma.SortOrderInput | Prisma.SortOrder
   errorMessage?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -296,6 +318,8 @@ export type DocumentWhereUniqueInput = Prisma.AtLeast<{
   originalName?: Prisma.StringFilter<"Document"> | string
   storageKey?: Prisma.StringFilter<"Document"> | string
   size?: Prisma.IntFilter<"Document"> | number
+  version?: Prisma.IntFilter<"Document"> | number
+  isLatest?: Prisma.BoolFilter<"Document"> | boolean
   status?: Prisma.EnumDOCUMENT_STATUSFilter<"Document"> | $Enums.DOCUMENT_STATUS
   errorCode?: Prisma.EnumDOCUMENT_ERROR_CODENullableFilter<"Document"> | $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: Prisma.StringNullableFilter<"Document"> | string | null
@@ -313,6 +337,8 @@ export type DocumentOrderByWithAggregationInput = {
   originalName?: Prisma.SortOrder
   storageKey?: Prisma.SortOrder
   size?: Prisma.SortOrder
+  version?: Prisma.SortOrder
+  isLatest?: Prisma.SortOrder
   status?: Prisma.SortOrder
   errorCode?: Prisma.SortOrderInput | Prisma.SortOrder
   errorMessage?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -335,6 +361,8 @@ export type DocumentScalarWhereWithAggregatesInput = {
   originalName?: Prisma.StringWithAggregatesFilter<"Document"> | string
   storageKey?: Prisma.StringWithAggregatesFilter<"Document"> | string
   size?: Prisma.IntWithAggregatesFilter<"Document"> | number
+  version?: Prisma.IntWithAggregatesFilter<"Document"> | number
+  isLatest?: Prisma.BoolWithAggregatesFilter<"Document"> | boolean
   status?: Prisma.EnumDOCUMENT_STATUSWithAggregatesFilter<"Document"> | $Enums.DOCUMENT_STATUS
   errorCode?: Prisma.EnumDOCUMENT_ERROR_CODENullableWithAggregatesFilter<"Document"> | $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: Prisma.StringNullableWithAggregatesFilter<"Document"> | string | null
@@ -348,6 +376,8 @@ export type DocumentCreateInput = {
   originalName: string
   storageKey: string
   size: number
+  version?: number
+  isLatest?: boolean
   status?: $Enums.DOCUMENT_STATUS
   errorCode?: $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: string | null
@@ -365,6 +395,8 @@ export type DocumentUncheckedCreateInput = {
   originalName: string
   storageKey: string
   size: number
+  version?: number
+  isLatest?: boolean
   status?: $Enums.DOCUMENT_STATUS
   errorCode?: $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: string | null
@@ -380,6 +412,8 @@ export type DocumentUpdateInput = {
   originalName?: Prisma.StringFieldUpdateOperationsInput | string
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   size?: Prisma.IntFieldUpdateOperationsInput | number
+  version?: Prisma.IntFieldUpdateOperationsInput | number
+  isLatest?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumDOCUMENT_STATUSFieldUpdateOperationsInput | $Enums.DOCUMENT_STATUS
   errorCode?: Prisma.NullableEnumDOCUMENT_ERROR_CODEFieldUpdateOperationsInput | $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -397,6 +431,8 @@ export type DocumentUncheckedUpdateInput = {
   originalName?: Prisma.StringFieldUpdateOperationsInput | string
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   size?: Prisma.IntFieldUpdateOperationsInput | number
+  version?: Prisma.IntFieldUpdateOperationsInput | number
+  isLatest?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumDOCUMENT_STATUSFieldUpdateOperationsInput | $Enums.DOCUMENT_STATUS
   errorCode?: Prisma.NullableEnumDOCUMENT_ERROR_CODEFieldUpdateOperationsInput | $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -413,6 +449,8 @@ export type DocumentCreateManyInput = {
   originalName: string
   storageKey: string
   size: number
+  version?: number
+  isLatest?: boolean
   status?: $Enums.DOCUMENT_STATUS
   errorCode?: $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: string | null
@@ -426,6 +464,8 @@ export type DocumentUpdateManyMutationInput = {
   originalName?: Prisma.StringFieldUpdateOperationsInput | string
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   size?: Prisma.IntFieldUpdateOperationsInput | number
+  version?: Prisma.IntFieldUpdateOperationsInput | number
+  isLatest?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumDOCUMENT_STATUSFieldUpdateOperationsInput | $Enums.DOCUMENT_STATUS
   errorCode?: Prisma.NullableEnumDOCUMENT_ERROR_CODEFieldUpdateOperationsInput | $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -440,6 +480,8 @@ export type DocumentUncheckedUpdateManyInput = {
   originalName?: Prisma.StringFieldUpdateOperationsInput | string
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   size?: Prisma.IntFieldUpdateOperationsInput | number
+  version?: Prisma.IntFieldUpdateOperationsInput | number
+  isLatest?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumDOCUMENT_STATUSFieldUpdateOperationsInput | $Enums.DOCUMENT_STATUS
   errorCode?: Prisma.NullableEnumDOCUMENT_ERROR_CODEFieldUpdateOperationsInput | $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -459,6 +501,8 @@ export type DocumentCountOrderByAggregateInput = {
   originalName?: Prisma.SortOrder
   storageKey?: Prisma.SortOrder
   size?: Prisma.SortOrder
+  version?: Prisma.SortOrder
+  isLatest?: Prisma.SortOrder
   status?: Prisma.SortOrder
   errorCode?: Prisma.SortOrder
   errorMessage?: Prisma.SortOrder
@@ -468,6 +512,7 @@ export type DocumentCountOrderByAggregateInput = {
 
 export type DocumentAvgOrderByAggregateInput = {
   size?: Prisma.SortOrder
+  version?: Prisma.SortOrder
 }
 
 export type DocumentMaxOrderByAggregateInput = {
@@ -477,6 +522,8 @@ export type DocumentMaxOrderByAggregateInput = {
   originalName?: Prisma.SortOrder
   storageKey?: Prisma.SortOrder
   size?: Prisma.SortOrder
+  version?: Prisma.SortOrder
+  isLatest?: Prisma.SortOrder
   status?: Prisma.SortOrder
   errorCode?: Prisma.SortOrder
   errorMessage?: Prisma.SortOrder
@@ -491,6 +538,8 @@ export type DocumentMinOrderByAggregateInput = {
   originalName?: Prisma.SortOrder
   storageKey?: Prisma.SortOrder
   size?: Prisma.SortOrder
+  version?: Prisma.SortOrder
+  isLatest?: Prisma.SortOrder
   status?: Prisma.SortOrder
   errorCode?: Prisma.SortOrder
   errorMessage?: Prisma.SortOrder
@@ -500,6 +549,7 @@ export type DocumentMinOrderByAggregateInput = {
 
 export type DocumentSumOrderByAggregateInput = {
   size?: Prisma.SortOrder
+  version?: Prisma.SortOrder
 }
 
 export type DocumentListRelationFilter = {
@@ -524,6 +574,10 @@ export type DocumentUpdateOneRequiredWithoutChunksNestedInput = {
   upsert?: Prisma.DocumentUpsertWithoutChunksInput
   connect?: Prisma.DocumentWhereUniqueInput
   update?: Prisma.XOR<Prisma.XOR<Prisma.DocumentUpdateToOneWithWhereWithoutChunksInput, Prisma.DocumentUpdateWithoutChunksInput>, Prisma.DocumentUncheckedUpdateWithoutChunksInput>
+}
+
+export type BoolFieldUpdateOperationsInput = {
+  set?: boolean
 }
 
 export type EnumDOCUMENT_STATUSFieldUpdateOperationsInput = {
@@ -600,6 +654,8 @@ export type DocumentCreateWithoutChunksInput = {
   originalName: string
   storageKey: string
   size: number
+  version?: number
+  isLatest?: boolean
   status?: $Enums.DOCUMENT_STATUS
   errorCode?: $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: string | null
@@ -616,6 +672,8 @@ export type DocumentUncheckedCreateWithoutChunksInput = {
   originalName: string
   storageKey: string
   size: number
+  version?: number
+  isLatest?: boolean
   status?: $Enums.DOCUMENT_STATUS
   errorCode?: $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: string | null
@@ -646,6 +704,8 @@ export type DocumentUpdateWithoutChunksInput = {
   originalName?: Prisma.StringFieldUpdateOperationsInput | string
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   size?: Prisma.IntFieldUpdateOperationsInput | number
+  version?: Prisma.IntFieldUpdateOperationsInput | number
+  isLatest?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumDOCUMENT_STATUSFieldUpdateOperationsInput | $Enums.DOCUMENT_STATUS
   errorCode?: Prisma.NullableEnumDOCUMENT_ERROR_CODEFieldUpdateOperationsInput | $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -662,6 +722,8 @@ export type DocumentUncheckedUpdateWithoutChunksInput = {
   originalName?: Prisma.StringFieldUpdateOperationsInput | string
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   size?: Prisma.IntFieldUpdateOperationsInput | number
+  version?: Prisma.IntFieldUpdateOperationsInput | number
+  isLatest?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumDOCUMENT_STATUSFieldUpdateOperationsInput | $Enums.DOCUMENT_STATUS
   errorCode?: Prisma.NullableEnumDOCUMENT_ERROR_CODEFieldUpdateOperationsInput | $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -676,6 +738,8 @@ export type DocumentCreateWithoutChatsInput = {
   originalName: string
   storageKey: string
   size: number
+  version?: number
+  isLatest?: boolean
   status?: $Enums.DOCUMENT_STATUS
   errorCode?: $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: string | null
@@ -692,6 +756,8 @@ export type DocumentUncheckedCreateWithoutChatsInput = {
   originalName: string
   storageKey: string
   size: number
+  version?: number
+  isLatest?: boolean
   status?: $Enums.DOCUMENT_STATUS
   errorCode?: $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: string | null
@@ -722,6 +788,8 @@ export type DocumentUpdateWithoutChatsInput = {
   originalName?: Prisma.StringFieldUpdateOperationsInput | string
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   size?: Prisma.IntFieldUpdateOperationsInput | number
+  version?: Prisma.IntFieldUpdateOperationsInput | number
+  isLatest?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumDOCUMENT_STATUSFieldUpdateOperationsInput | $Enums.DOCUMENT_STATUS
   errorCode?: Prisma.NullableEnumDOCUMENT_ERROR_CODEFieldUpdateOperationsInput | $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -738,6 +806,8 @@ export type DocumentUncheckedUpdateWithoutChatsInput = {
   originalName?: Prisma.StringFieldUpdateOperationsInput | string
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   size?: Prisma.IntFieldUpdateOperationsInput | number
+  version?: Prisma.IntFieldUpdateOperationsInput | number
+  isLatest?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumDOCUMENT_STATUSFieldUpdateOperationsInput | $Enums.DOCUMENT_STATUS
   errorCode?: Prisma.NullableEnumDOCUMENT_ERROR_CODEFieldUpdateOperationsInput | $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -752,6 +822,8 @@ export type DocumentCreateWithoutUserInput = {
   originalName: string
   storageKey: string
   size: number
+  version?: number
+  isLatest?: boolean
   status?: $Enums.DOCUMENT_STATUS
   errorCode?: $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: string | null
@@ -767,6 +839,8 @@ export type DocumentUncheckedCreateWithoutUserInput = {
   originalName: string
   storageKey: string
   size: number
+  version?: number
+  isLatest?: boolean
   status?: $Enums.DOCUMENT_STATUS
   errorCode?: $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: string | null
@@ -812,6 +886,8 @@ export type DocumentScalarWhereInput = {
   originalName?: Prisma.StringFilter<"Document"> | string
   storageKey?: Prisma.StringFilter<"Document"> | string
   size?: Prisma.IntFilter<"Document"> | number
+  version?: Prisma.IntFilter<"Document"> | number
+  isLatest?: Prisma.BoolFilter<"Document"> | boolean
   status?: Prisma.EnumDOCUMENT_STATUSFilter<"Document"> | $Enums.DOCUMENT_STATUS
   errorCode?: Prisma.EnumDOCUMENT_ERROR_CODENullableFilter<"Document"> | $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: Prisma.StringNullableFilter<"Document"> | string | null
@@ -825,6 +901,8 @@ export type DocumentCreateManyUserInput = {
   originalName: string
   storageKey: string
   size: number
+  version?: number
+  isLatest?: boolean
   status?: $Enums.DOCUMENT_STATUS
   errorCode?: $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: string | null
@@ -838,6 +916,8 @@ export type DocumentUpdateWithoutUserInput = {
   originalName?: Prisma.StringFieldUpdateOperationsInput | string
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   size?: Prisma.IntFieldUpdateOperationsInput | number
+  version?: Prisma.IntFieldUpdateOperationsInput | number
+  isLatest?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumDOCUMENT_STATUSFieldUpdateOperationsInput | $Enums.DOCUMENT_STATUS
   errorCode?: Prisma.NullableEnumDOCUMENT_ERROR_CODEFieldUpdateOperationsInput | $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -853,6 +933,8 @@ export type DocumentUncheckedUpdateWithoutUserInput = {
   originalName?: Prisma.StringFieldUpdateOperationsInput | string
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   size?: Prisma.IntFieldUpdateOperationsInput | number
+  version?: Prisma.IntFieldUpdateOperationsInput | number
+  isLatest?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumDOCUMENT_STATUSFieldUpdateOperationsInput | $Enums.DOCUMENT_STATUS
   errorCode?: Prisma.NullableEnumDOCUMENT_ERROR_CODEFieldUpdateOperationsInput | $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -868,6 +950,8 @@ export type DocumentUncheckedUpdateManyWithoutUserInput = {
   originalName?: Prisma.StringFieldUpdateOperationsInput | string
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
   size?: Prisma.IntFieldUpdateOperationsInput | number
+  version?: Prisma.IntFieldUpdateOperationsInput | number
+  isLatest?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumDOCUMENT_STATUSFieldUpdateOperationsInput | $Enums.DOCUMENT_STATUS
   errorCode?: Prisma.NullableEnumDOCUMENT_ERROR_CODEFieldUpdateOperationsInput | $Enums.DOCUMENT_ERROR_CODE | null
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -922,6 +1006,8 @@ export type DocumentSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   originalName?: boolean
   storageKey?: boolean
   size?: boolean
+  version?: boolean
+  isLatest?: boolean
   status?: boolean
   errorCode?: boolean
   errorMessage?: boolean
@@ -940,6 +1026,8 @@ export type DocumentSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   originalName?: boolean
   storageKey?: boolean
   size?: boolean
+  version?: boolean
+  isLatest?: boolean
   status?: boolean
   errorCode?: boolean
   errorMessage?: boolean
@@ -955,6 +1043,8 @@ export type DocumentSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
   originalName?: boolean
   storageKey?: boolean
   size?: boolean
+  version?: boolean
+  isLatest?: boolean
   status?: boolean
   errorCode?: boolean
   errorMessage?: boolean
@@ -970,6 +1060,8 @@ export type DocumentSelectScalar = {
   originalName?: boolean
   storageKey?: boolean
   size?: boolean
+  version?: boolean
+  isLatest?: boolean
   status?: boolean
   errorCode?: boolean
   errorMessage?: boolean
@@ -977,7 +1069,7 @@ export type DocumentSelectScalar = {
   updatedAt?: boolean
 }
 
-export type DocumentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "mimeType" | "originalName" | "storageKey" | "size" | "status" | "errorCode" | "errorMessage" | "createdAt" | "updatedAt", ExtArgs["result"]["document"]>
+export type DocumentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "mimeType" | "originalName" | "storageKey" | "size" | "version" | "isLatest" | "status" | "errorCode" | "errorMessage" | "createdAt" | "updatedAt", ExtArgs["result"]["document"]>
 export type DocumentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   chunks?: boolean | Prisma.Document$chunksArgs<ExtArgs>
@@ -1005,6 +1097,8 @@ export type $DocumentPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     originalName: string
     storageKey: string
     size: number
+    version: number
+    isLatest: boolean
     status: $Enums.DOCUMENT_STATUS
     errorCode: $Enums.DOCUMENT_ERROR_CODE | null
     errorMessage: string | null
@@ -1442,6 +1536,8 @@ export interface DocumentFieldRefs {
   readonly originalName: Prisma.FieldRef<"Document", 'String'>
   readonly storageKey: Prisma.FieldRef<"Document", 'String'>
   readonly size: Prisma.FieldRef<"Document", 'Int'>
+  readonly version: Prisma.FieldRef<"Document", 'Int'>
+  readonly isLatest: Prisma.FieldRef<"Document", 'Boolean'>
   readonly status: Prisma.FieldRef<"Document", 'DOCUMENT_STATUS'>
   readonly errorCode: Prisma.FieldRef<"Document", 'DOCUMENT_ERROR_CODE'>
   readonly errorMessage: Prisma.FieldRef<"Document", 'String'>

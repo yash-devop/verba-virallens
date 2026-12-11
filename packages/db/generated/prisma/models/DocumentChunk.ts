@@ -28,10 +28,12 @@ export type AggregateDocumentChunk = {
 
 export type DocumentChunkAvgAggregateOutputType = {
   chunkIndex: number | null
+  pageNumber: number | null
 }
 
 export type DocumentChunkSumAggregateOutputType = {
   chunkIndex: number | null
+  pageNumber: number | null
 }
 
 export type DocumentChunkMinAggregateOutputType = {
@@ -39,6 +41,7 @@ export type DocumentChunkMinAggregateOutputType = {
   documentId: string | null
   content: string | null
   chunkIndex: number | null
+  pageNumber: number | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -48,6 +51,7 @@ export type DocumentChunkMaxAggregateOutputType = {
   documentId: string | null
   content: string | null
   chunkIndex: number | null
+  pageNumber: number | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -57,6 +61,7 @@ export type DocumentChunkCountAggregateOutputType = {
   documentId: number
   content: number
   chunkIndex: number
+  pageNumber: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -65,10 +70,12 @@ export type DocumentChunkCountAggregateOutputType = {
 
 export type DocumentChunkAvgAggregateInputType = {
   chunkIndex?: true
+  pageNumber?: true
 }
 
 export type DocumentChunkSumAggregateInputType = {
   chunkIndex?: true
+  pageNumber?: true
 }
 
 export type DocumentChunkMinAggregateInputType = {
@@ -76,6 +83,7 @@ export type DocumentChunkMinAggregateInputType = {
   documentId?: true
   content?: true
   chunkIndex?: true
+  pageNumber?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -85,6 +93,7 @@ export type DocumentChunkMaxAggregateInputType = {
   documentId?: true
   content?: true
   chunkIndex?: true
+  pageNumber?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -94,6 +103,7 @@ export type DocumentChunkCountAggregateInputType = {
   documentId?: true
   content?: true
   chunkIndex?: true
+  pageNumber?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -190,6 +200,7 @@ export type DocumentChunkGroupByOutputType = {
   documentId: string
   content: string
   chunkIndex: number
+  pageNumber: number | null
   createdAt: Date
   updatedAt: Date
   _count: DocumentChunkCountAggregateOutputType | null
@@ -222,6 +233,7 @@ export type DocumentChunkWhereInput = {
   documentId?: Prisma.StringFilter<"DocumentChunk"> | string
   content?: Prisma.StringFilter<"DocumentChunk"> | string
   chunkIndex?: Prisma.IntFilter<"DocumentChunk"> | number
+  pageNumber?: Prisma.IntNullableFilter<"DocumentChunk"> | number | null
   createdAt?: Prisma.DateTimeFilter<"DocumentChunk"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"DocumentChunk"> | Date | string
   document?: Prisma.XOR<Prisma.DocumentScalarRelationFilter, Prisma.DocumentWhereInput>
@@ -232,6 +244,7 @@ export type DocumentChunkOrderByWithRelationInput = {
   documentId?: Prisma.SortOrder
   content?: Prisma.SortOrder
   chunkIndex?: Prisma.SortOrder
+  pageNumber?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   document?: Prisma.DocumentOrderByWithRelationInput
@@ -245,6 +258,7 @@ export type DocumentChunkWhereUniqueInput = Prisma.AtLeast<{
   documentId?: Prisma.StringFilter<"DocumentChunk"> | string
   content?: Prisma.StringFilter<"DocumentChunk"> | string
   chunkIndex?: Prisma.IntFilter<"DocumentChunk"> | number
+  pageNumber?: Prisma.IntNullableFilter<"DocumentChunk"> | number | null
   createdAt?: Prisma.DateTimeFilter<"DocumentChunk"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"DocumentChunk"> | Date | string
   document?: Prisma.XOR<Prisma.DocumentScalarRelationFilter, Prisma.DocumentWhereInput>
@@ -255,6 +269,7 @@ export type DocumentChunkOrderByWithAggregationInput = {
   documentId?: Prisma.SortOrder
   content?: Prisma.SortOrder
   chunkIndex?: Prisma.SortOrder
+  pageNumber?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.DocumentChunkCountOrderByAggregateInput
@@ -272,6 +287,7 @@ export type DocumentChunkScalarWhereWithAggregatesInput = {
   documentId?: Prisma.StringWithAggregatesFilter<"DocumentChunk"> | string
   content?: Prisma.StringWithAggregatesFilter<"DocumentChunk"> | string
   chunkIndex?: Prisma.IntWithAggregatesFilter<"DocumentChunk"> | number
+  pageNumber?: Prisma.IntNullableWithAggregatesFilter<"DocumentChunk"> | number | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"DocumentChunk"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"DocumentChunk"> | Date | string
 }
@@ -280,6 +296,7 @@ export type DocumentChunkCreateInput = {
   id?: string
   content: string
   chunkIndex: number
+  pageNumber?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   document: Prisma.DocumentCreateNestedOneWithoutChunksInput
@@ -290,6 +307,7 @@ export type DocumentChunkUncheckedCreateInput = {
   documentId: string
   content: string
   chunkIndex: number
+  pageNumber?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -298,6 +316,7 @@ export type DocumentChunkUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
   chunkIndex?: Prisma.IntFieldUpdateOperationsInput | number
+  pageNumber?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   document?: Prisma.DocumentUpdateOneRequiredWithoutChunksNestedInput
@@ -308,6 +327,7 @@ export type DocumentChunkUncheckedUpdateInput = {
   documentId?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
   chunkIndex?: Prisma.IntFieldUpdateOperationsInput | number
+  pageNumber?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -317,6 +337,7 @@ export type DocumentChunkCreateManyInput = {
   documentId: string
   content: string
   chunkIndex: number
+  pageNumber?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -325,6 +346,7 @@ export type DocumentChunkUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
   chunkIndex?: Prisma.IntFieldUpdateOperationsInput | number
+  pageNumber?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -334,6 +356,7 @@ export type DocumentChunkUncheckedUpdateManyInput = {
   documentId?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
   chunkIndex?: Prisma.IntFieldUpdateOperationsInput | number
+  pageNumber?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -343,12 +366,14 @@ export type DocumentChunkCountOrderByAggregateInput = {
   documentId?: Prisma.SortOrder
   content?: Prisma.SortOrder
   chunkIndex?: Prisma.SortOrder
+  pageNumber?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
 export type DocumentChunkAvgOrderByAggregateInput = {
   chunkIndex?: Prisma.SortOrder
+  pageNumber?: Prisma.SortOrder
 }
 
 export type DocumentChunkMaxOrderByAggregateInput = {
@@ -356,6 +381,7 @@ export type DocumentChunkMaxOrderByAggregateInput = {
   documentId?: Prisma.SortOrder
   content?: Prisma.SortOrder
   chunkIndex?: Prisma.SortOrder
+  pageNumber?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -365,12 +391,14 @@ export type DocumentChunkMinOrderByAggregateInput = {
   documentId?: Prisma.SortOrder
   content?: Prisma.SortOrder
   chunkIndex?: Prisma.SortOrder
+  pageNumber?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
 export type DocumentChunkSumOrderByAggregateInput = {
   chunkIndex?: Prisma.SortOrder
+  pageNumber?: Prisma.SortOrder
 }
 
 export type DocumentChunkListRelationFilter = {
@@ -385,6 +413,14 @@ export type DocumentChunkOrderByRelationAggregateInput = {
 
 export type IntFieldUpdateOperationsInput = {
   set?: number
+  increment?: number
+  decrement?: number
+  multiply?: number
+  divide?: number
+}
+
+export type NullableIntFieldUpdateOperationsInput = {
+  set?: number | null
   increment?: number
   decrement?: number
   multiply?: number
@@ -437,6 +473,7 @@ export type DocumentChunkCreateWithoutDocumentInput = {
   id?: string
   content: string
   chunkIndex: number
+  pageNumber?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -445,6 +482,7 @@ export type DocumentChunkUncheckedCreateWithoutDocumentInput = {
   id?: string
   content: string
   chunkIndex: number
+  pageNumber?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -483,6 +521,7 @@ export type DocumentChunkScalarWhereInput = {
   documentId?: Prisma.StringFilter<"DocumentChunk"> | string
   content?: Prisma.StringFilter<"DocumentChunk"> | string
   chunkIndex?: Prisma.IntFilter<"DocumentChunk"> | number
+  pageNumber?: Prisma.IntNullableFilter<"DocumentChunk"> | number | null
   createdAt?: Prisma.DateTimeFilter<"DocumentChunk"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"DocumentChunk"> | Date | string
 }
@@ -491,6 +530,7 @@ export type DocumentChunkCreateManyDocumentInput = {
   id?: string
   content: string
   chunkIndex: number
+  pageNumber?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -499,6 +539,7 @@ export type DocumentChunkUpdateWithoutDocumentInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
   chunkIndex?: Prisma.IntFieldUpdateOperationsInput | number
+  pageNumber?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -507,6 +548,7 @@ export type DocumentChunkUncheckedUpdateWithoutDocumentInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
   chunkIndex?: Prisma.IntFieldUpdateOperationsInput | number
+  pageNumber?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -515,6 +557,7 @@ export type DocumentChunkUncheckedUpdateManyWithoutDocumentInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
   chunkIndex?: Prisma.IntFieldUpdateOperationsInput | number
+  pageNumber?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -526,6 +569,7 @@ export type DocumentChunkSelect<ExtArgs extends runtime.Types.Extensions.Interna
   documentId?: boolean
   content?: boolean
   chunkIndex?: boolean
+  pageNumber?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   document?: boolean | Prisma.DocumentDefaultArgs<ExtArgs>
@@ -536,6 +580,7 @@ export type DocumentChunkSelectCreateManyAndReturn<ExtArgs extends runtime.Types
   documentId?: boolean
   content?: boolean
   chunkIndex?: boolean
+  pageNumber?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   document?: boolean | Prisma.DocumentDefaultArgs<ExtArgs>
@@ -546,6 +591,7 @@ export type DocumentChunkSelectUpdateManyAndReturn<ExtArgs extends runtime.Types
   documentId?: boolean
   content?: boolean
   chunkIndex?: boolean
+  pageNumber?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   document?: boolean | Prisma.DocumentDefaultArgs<ExtArgs>
@@ -556,11 +602,12 @@ export type DocumentChunkSelectScalar = {
   documentId?: boolean
   content?: boolean
   chunkIndex?: boolean
+  pageNumber?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type DocumentChunkOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "documentId" | "content" | "chunkIndex" | "createdAt" | "updatedAt", ExtArgs["result"]["documentChunk"]>
+export type DocumentChunkOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "documentId" | "content" | "chunkIndex" | "pageNumber" | "createdAt" | "updatedAt", ExtArgs["result"]["documentChunk"]>
 export type DocumentChunkInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   document?: boolean | Prisma.DocumentDefaultArgs<ExtArgs>
 }
@@ -581,6 +628,7 @@ export type $DocumentChunkPayload<ExtArgs extends runtime.Types.Extensions.Inter
     documentId: string
     content: string
     chunkIndex: number
+    pageNumber: number | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["documentChunk"]>
@@ -1011,6 +1059,7 @@ export interface DocumentChunkFieldRefs {
   readonly documentId: Prisma.FieldRef<"DocumentChunk", 'String'>
   readonly content: Prisma.FieldRef<"DocumentChunk", 'String'>
   readonly chunkIndex: Prisma.FieldRef<"DocumentChunk", 'Int'>
+  readonly pageNumber: Prisma.FieldRef<"DocumentChunk", 'Int'>
   readonly createdAt: Prisma.FieldRef<"DocumentChunk", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"DocumentChunk", 'DateTime'>
 }

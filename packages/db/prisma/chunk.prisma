@@ -3,6 +3,7 @@ model DocumentChunk {
   documentId String
   content    String
   chunkIndex Int
+  pageNumber Int?
 
   embedding Unsupported("vector")?
   createdAt DateTime               @default(now())

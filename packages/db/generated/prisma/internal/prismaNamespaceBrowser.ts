@@ -94,6 +94,7 @@ export const DocumentChunkScalarFieldEnum = {
   documentId: 'documentId',
   content: 'content',
   chunkIndex: 'chunkIndex',
+  pageNumber: 'pageNumber',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -108,6 +109,8 @@ export const DocumentScalarFieldEnum = {
   originalName: 'originalName',
   storageKey: 'storageKey',
   size: 'size',
+  version: 'version',
+  isLatest: 'isLatest',
   status: 'status',
   errorCode: 'errorCode',
   errorMessage: 'errorMessage',
@@ -131,6 +134,7 @@ export const ChatMessageScalarFieldEnum = {
   chatId: 'chatId',
   role: 'role',
   message: 'message',
+  citations: 'citations',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -205,6 +209,14 @@ export const SortOrder = {
 export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
 
 
+export const NullableJsonNullValueInput = {
+  DbNull: DbNull,
+  JsonNull: JsonNull
+} as const
+
+export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
 export const QueryMode = {
   default: 'default',
   insensitive: 'insensitive'
@@ -219,4 +231,13 @@ export const NullsOrder = {
 } as const
 
 export type NullsOrder = (typeof NullsOrder)[keyof typeof NullsOrder]
+
+
+export const JsonNullValueFilter = {
+  DbNull: DbNull,
+  JsonNull: JsonNull,
+  AnyNull: AnyNull
+} as const
+
+export type JsonNullValueFilter = (typeof JsonNullValueFilter)[keyof typeof JsonNullValueFilter]
 
