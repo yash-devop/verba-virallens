@@ -13,6 +13,18 @@ export const DocumentService = {
   ) => {
     const userId = user.id;
 
+    const chat = await prisma.chat.findFirst({
+      where: {
+        id: chatId,
+        userId,
+      },
+      select: { id: true },
+    });
+
+    if (!chat) {
+      throw new AppError("Chat not found.", 404, "NOT_FOUND");
+    }
+
     const res = await Promise.all(
       files.map(async (file) => {
         const documentId = randomUUID();

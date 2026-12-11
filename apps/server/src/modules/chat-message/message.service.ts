@@ -3,24 +3,27 @@ import { getEmbeddings } from "@repo/embeddings";
 import { AppError } from "../../middlewares/error.middleware";
 import { LLMService } from "../llm/llm.service";
 
-const prepareAnswer = async (
-  chatId: string,
-  role: Prisma.MessageRole,
-  message: string,
-) => {
-  const chat = await prisma.chat.findUnique({
+const assertChatAccess = async (chatId: string, userId: string) => {
+  const chat = await prisma.chat.findFirst({
     where: {
       id: chatId,
+      userId,
     },
+    select: { id: true },
   });
 
   if (!chat) {
-    throw new AppError(
-      `Chat with id ${chatId} doesnt exists.`,
-      400,
-      "FAILED",
-    );
+    throw new AppError("Chat not found.", 404, "NOT_FOUND");
   }
+};
+
+const prepareAnswer = async (
+  chatId: string,
+  userId: string,
+  role: Prisma.MessageRole,
+  message: string,
+) => {
+  await assertChatAccess(chatId, userId);
 
   const chatMessage = await prisma.chatMessage.create({
     data: {
@@ -53,6 +56,7 @@ const prepareAnswer = async (
     INNER JOIN "chat_document" cd ON cd."documentId" = dc."documentId"
     INNER JOIN "document" d ON d."id" = dc."documentId"
     WHERE cd."chatId" = ${chatId}
+      AND d."userId" = ${userId}
       AND d."status" = 'READY'
       AND dc."embedding" IS NOT NULL
     ORDER BY dc."embedding" <=> ${queryVector}::vector ASC
@@ -91,14 +95,17 @@ const prepareAnswer = async (
 };
 
 export const ChatMessageService = {
+  assertChatAccess,
   sendMessage: async (
     chatId: string,
+    userId: string,
     role: Prisma.MessageRole,
     message: string,
   ) => {
     try {
       const { chatMessage, contextString, prompt } = await prepareAnswer(
         chatId,
+        userId,
         role,
         message,
       );
@@ -127,12 +134,18 @@ export const ChatMessageService = {
   },
   streamAnswer: async (
     chatId: string,
+    userId: string,
     role: Prisma.MessageRole,
     message: string,
     onToken: (delta: string) => void,
   ) => {
     try {
-      const { chatMessage, prompt } = await prepareAnswer(chatId, role, message);
+      const { chatMessage, prompt } = await prepareAnswer(
+        chatId,
+        userId,
+        role,
+        message,
+      );
 
       let fullText = "";
       for await (const delta of LLMService.generateAnswerStream(prompt)) {
@@ -167,12 +180,11 @@ export const ChatMessageService = {
   },
   getMessages: async (chatId: string, userId: string) => {
     try {
+      await assertChatAccess(chatId, userId);
+
       const chatMessage = await prisma.chatMessage.findMany({
         where: {
           chatId,
-          chats: {
-            userId,
-          },
         },
         orderBy: {
           createdAt: "desc",

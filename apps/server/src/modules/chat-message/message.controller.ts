@@ -28,6 +28,7 @@ export const ChatMessageController = {
 
     const { data, message } = await ChatMessageService.sendMessage(
       chatId,
+      req.user.id,
       "USER",
       body.message,
     );
@@ -45,6 +46,8 @@ export const ChatMessageController = {
 
     const body = chatMessageSchema.parse(req.body);
 
+    await ChatMessageService.assertChatAccess(chatId, req.user.id);
+
     res.writeHead(200, {
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache, no-transform",
@@ -61,6 +64,7 @@ export const ChatMessageController = {
     try {
       const { data, message } = await ChatMessageService.streamAnswer(
         chatId,
+        req.user.id,
         "USER",
         body.message,
         (delta) => send("token", { text: delta }),
