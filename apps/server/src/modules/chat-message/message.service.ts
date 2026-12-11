@@ -95,7 +95,6 @@ const prepareAnswer = async (
 };
 
 export const ChatMessageService = {
-  assertChatAccess,
   sendMessage: async (
     chatId: string,
     userId: string,

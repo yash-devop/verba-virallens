@@ -46,8 +46,6 @@ export const ChatMessageController = {
 
     const body = chatMessageSchema.parse(req.body);
 
-    await ChatMessageService.assertChatAccess(chatId, req.user.id);
-
     res.writeHead(200, {
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache, no-transform",
