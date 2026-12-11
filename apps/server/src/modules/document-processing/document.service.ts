@@ -25,60 +25,81 @@ export const DocumentService = {
       throw new AppError("Chat not found.", 404, "NOT_FOUND");
     }
 
-    const res = await Promise.all(
-      files.map(async (file) => {
-        const documentId = randomUUID();
-        const storageKey = `users/${userId}/${documentId}.pdf`;
+    const res: {
+      id: string;
+      originalName: string;
+      status: Prisma.DOCUMENT_STATUS;
+      version: number;
+    }[] = [];
 
-        console.log("storagekey", storageKey);
+    for (const file of files) {
+      const documentId = randomUUID();
+      const storageKey = `users/${userId}/${documentId}.pdf`;
 
-        try {
-          const document = await prisma.document.create({
-            data: {
-              id: documentId,
-              userId,
-              originalName: file.originalname,
-              storageKey,
-              mimeType: file.mimetype,
-              size: file.size,
-              chats: {
-                create: {
-                  chatId,
-                },
+      try {
+        const latest = await prisma.document.findFirst({
+          where: {
+            userId,
+            originalName: file.originalname,
+          },
+          orderBy: {
+            version: "desc",
+          },
+          select: {
+            version: true,
+          },
+        });
+
+        const version = (latest?.version ?? 0) + 1;
+
+        const document = await prisma.document.create({
+          data: {
+            id: documentId,
+            userId,
+            originalName: file.originalname,
+            storageKey,
+            mimeType: file.mimetype,
+            size: file.size,
+            version,
+            isLatest: false,
+            chats: {
+              create: {
+                chatId,
               },
             },
-          });
+          },
+        });
 
-          await uploadToS3({
-            key: storageKey,
-            body: file.buffer,
-            contentType: file.mimetype,
-          });
+        await uploadToS3({
+          key: storageKey,
+          body: file.buffer,
+          contentType: file.mimetype,
+        });
 
-          await DocumentQueue.add("process-document", {
-            documentId,
-          });
+        await DocumentQueue.add("process-document", {
+          documentId,
+        });
 
-          return {
+        res.push({
+          id: documentId,
+          originalName: file.originalname,
+          status: document.status as Prisma.DOCUMENT_STATUS,
+          version: document.version,
+        });
+      } catch (error) {
+        console.log("error", error);
+        await prisma.document.updateMany({
+          where: {
             id: documentId,
-            originalName: file.originalname,
-            status: document.status as Prisma.DOCUMENT_STATUS,
-          };
-        } catch (error) {
-          console.log("error", error);
-          await prisma.document.update({
-            data: {
-              status: "FAILED",
-            },
-            where: {
-              id: documentId,
-            },
-          });
+          },
+          data: {
+            status: "FAILED",
+          },
+        });
 
-          throw new AppError("Document upload failed", 400, "FAILED");
-        }
-      }),
-    );
+        throw new AppError("Document upload failed", 400, "FAILED");
+      }
+    }
 
     return { data: res, message: "Documents uploaded successfully" };
   },
