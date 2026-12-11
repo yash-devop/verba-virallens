@@ -4,7 +4,7 @@ import { MarkdownContent } from "./markdown-content";
 export type MessageRole = "user" | "assistant";
 
 const roleStyles: Record<MessageRole, string> = {
-  user: "self-end rounded-br-md border border-primary/40 bg-primary-lighter px-4 py-2.5 text-primary-foreground",
+  user: "self-end rounded-br-md border border-primary/40 bg-primary px-4 py-2.5 text-primary-foreground",
   assistant: "self-start bg-transparent text-foreground",
 };
 
