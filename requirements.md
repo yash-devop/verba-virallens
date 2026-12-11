@@ -36,9 +36,9 @@ Core promise: **a wrong answer is worse than no answer.**
 ### 3.1 Authentication & accounts
 
 - **FR-A1** Email + password sign-up and sign-in. ✅
-- **FR-A2** Optional Google / GitHub OAuth. 🟡
+- **FR-A2** Optional Google / GitHub OAuth. 🟡 wired, never exercised with real keys
 - **FR-A3** Email verification before the account can use the app. ✅
-- **FR-A4** Every data access is scoped to the authenticated `userId`; no endpoint trusts a bare `chatId` / `documentId`. 🟡
+- **FR-A4** Every data access is scoped to the authenticated `userId`; no endpoint trusts a bare `chatId` / `documentId`. ✅
 - **FR-A5** Session cookies, CORS, and trusted origins correct for local + deployed. ✅
 
 ### 3.2 Documents
@@ -47,33 +47,33 @@ Core promise: **a wrong answer is worse than no answer.**
 - **FR-D2** Store the original in S3 under a per-user, per-document key. ✅
 - **FR-D3** Process asynchronously with visible status: `PROCESSING` → `READY` / `FAILED`. ✅
 - **FR-D4** Retry transient failures; fail fast on non-retryable errors with a reason. ✅
-- **FR-D5** Parse PDF text (including tables as well as plain prose). 🟡
+- **FR-D5** Parse PDF text including tables, not just flattened prose. ✅ for bordered tables; scanned pages have no text layer (§8)
 - **FR-D6** Chunk the text, generate embeddings, and store chunks + vectors (pgvector). ✅
 - **FR-D7** Document library: list, attach to a chat, detach from a chat. ✅
 - **FR-D8** Hard delete removes the S3 object, DB row, chunks, vectors, and chat links. ✅
-- **FR-D9** Uploading a newer version supersedes the old version so retrieval never uses stale text. ❌
-- **FR-D10** Validate file type and size; reject unsafe uploads. 🟡
+- **FR-D9** Uploading a newer version supersedes the old version so retrieval never uses stale text. ✅
+- **FR-D10** Validate file type and size; reject unsafe uploads. 🟡 MIME filter only, no size/page limit (§8)
 - **FR-D11** Surface processing failures to the user with a useful message. ✅
 
 ### 3.3 Chat & RAG
 
 - **FR-C1** Ask a question in a chat and receive a streamed answer. ✅
-- **FR-C2** Retrieve only chunks from documents attached to that chat and marked `READY`. ✅
+- **FR-C2** Retrieve only chunks from documents attached to that chat, owned by the caller, and marked `READY`. ✅
 - **FR-C3** The prompt forces answers from retrieved context only and refuses when the answer is absent. ✅
 - **FR-C4** Conversation history supports follow-ups ("tell me again", "the second point"). ✅
-- **FR-C5** Every answer exposes its sources: document name, page/location, and the snippet used. ❌
-- **FR-C6** Retrieved document text cannot override system instructions (prompt-injection resistance). ❌
-- **FR-C7** Retrieval has a relevance floor / reranking so weak matches are not used. ❌
-- **FR-C8** Answers from superseded document versions are excluded. ❌ (depends on FR-D9)
+- **FR-C5** Every answer exposes its sources: document name, page/location, and the snippet used. ✅
+- **FR-C6** Retrieved document text cannot override system instructions (prompt-injection resistance). ✅ implemented; verified at prompt level, not yet against a real malicious PDF (§8)
+- **FR-C7** Retrieval has a relevance floor / reranking so weak matches are not used. ✅
+- **FR-C8** Answers from superseded document versions are excluded. ✅
 
 ### 3.4 Chat management & UX
 
-- **FR-U1** Create, list, rename, and delete chats. ✅
+- **FR-U1** Create, list, rename, and delete chats. ✅ manual rename only; no auto-title (§8)
 - **FR-U2** Upload/stage documents from the welcome screen and the composer. ✅
 - **FR-U3** Show document status badges and refresh while processing. ✅
 - **FR-U4** Render assistant answers as Markdown (headings, lists, tables, code). ✅
 - **FR-U5** Responsive landing page, auth pages, and chat shell. ✅
-- **FR-U6** Clear empty, loading, and error states. 🟡
+- **FR-U6** Clear empty, loading, and error states. 🟡 good coverage, not audited
 
 ---
 
@@ -82,24 +82,24 @@ Core promise: **a wrong answer is worse than no answer.**
 - **NFR-1 Secrets** — no real credentials in tracked files; `.env*` ignored; only example templates committed. ✅
 - **NFR-2 One-command run** — a reviewer can start everything with one command. ✅
 - **NFR-3 Type safety** — `check-types` and `lint` pass across the workspace. ✅
-- **NFR-4 Automated tests** — at least the retrieval/grounding/security paths covered. ❌
-- **NFR-5 Observability** — structured logs for ingestion and failed jobs. 🟡 (console logs only)
-- **NFR-6 Abuse control** — upload size/page limits, request rate limiting, auth throttling. ❌
-- **NFR-7 Performance** — acceptable ingestion time for long PDFs; bounded memory. 🟡
-- **NFR-8 Accessibility** — keyboard navigation, labels, contrast on primary flows. 🟡 (not audited)
-- **NFR-9 Deployed URL** — a reachable demo environment. ❌ (none recorded)
+- **NFR-4 Automated tests** — at least the retrieval/grounding/security paths covered. ❌ (§8)
+- **NFR-5 Observability** — structured logs for ingestion and failed jobs. 🟡 console logs only (§8)
+- **NFR-6 Abuse control** — upload size/page limits, request rate limiting, auth throttling. ❌ (§8)
+- **NFR-7 Performance** — acceptable ingestion time for long PDFs; bounded memory. 🟡 unmeasured (§8)
+- **NFR-8 Accessibility** — keyboard navigation, labels, contrast on primary flows. 🟡 not audited (§8)
+- **NFR-9 Deployed URL** — a reachable demo environment. ❌ (§8)
 
 ---
 
 ## 5. Submission deliverables
 
-| ID     | Deliverable                                                                                                | Status                                               |
-| ------ | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| **D1** | Repo with meaningful commit history                                                                        | ✅ (15 logical commits)                              |
-| **D2** | Way to run it: deployed URL or one command                                                                 | ✅ one command (`pnpm dev`); ❌ no deployed URL      |
-| **D3** | README: how to run, how it works, decisions/trade-offs, what was left out and why, biggest risks           | 🟡 run instructions done; narrative sections missing |
-| **D4** | AI setup: `CLAUDE.md` / Cursor rules / main prompts, plus one place the AI was wrong and how it was caught | ❌ (only `AGENTS.md`; `LEARN.md` has one bullet)     |
-| **D5** | Demo video: short demo + the one decision you'd defend hardest                                             | ❌                                                   |
+| ID     | Deliverable                                                                                                | Status                                                         |
+| ------ | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| **D1** | Repo with meaningful commit history                                                                        | ✅ 26 commits, grouped by area (`feat(db)`, `feat(worker)`, …) |
+| **D2** | Way to run it: deployed URL or one command                                                                 | ✅ one command (`pnpm dev`); ❌ no deployed URL                |
+| **D3** | README: how to run, how it works, decisions/trade-offs, what was left out and why, biggest risks           | ✅ README + this file + `FEATURES.md`                          |
+| **D4** | AI setup: `CLAUDE.md` / Cursor rules / main prompts, plus one place the AI was wrong and how it was caught | ✅ `AGENTS.md`, `docs/AI-USAGE.md`, prompt in `llm.service.ts` |
+| **D5** | Demo video: short demo + the one decision you'd defend hardest                                             | ❌ (§8)                                                        |
 
 ---
 
@@ -108,102 +108,144 @@ Core promise: **a wrong answer is worse than no answer.**
 They will sign up, upload **their own unseen documents**, and ask their own
 questions. Minimum passing path:
 
-1. Sign up, verify email, sign in.
-2. Create a chat, upload a PDF, see it reach `READY`.
-3. Ask a question answerable from the PDF → answer is correct and cites the source.
-4. Ask a question **not** answerable from the PDF → app says it doesn't know instead of guessing.
-5. Upload a newer version of the same document → answers use the new version only.
-6. Upload a table-heavy PDF → table contents are retrievable.
-7. Try to access another user's chat/document → denied.
-8. Delete a document → it disappears from the library, retrieval, and S3.
-9. Try a document containing an injected instruction → app does not obey it.
+1. Sign up, verify email, sign in. ✅
+2. Create a chat, upload a PDF, see it reach `READY`. ✅
+3. Ask a question answerable from the PDF → answer is correct and cites the source. ✅
+4. Ask a question **not** answerable from the PDF → app says it doesn't know instead of guessing. ✅
+5. Upload a newer version of the same document → answers use the new version only. ✅
+6. Upload a table-heavy PDF → table contents are retrievable. ✅ verified with a generated bordered-table PDF; untested against the reviewer's own files (§8)
+7. Try to access another user's chat/document → denied. ✅
+8. Delete a document → it disappears from the library, retrieval, and S3. ✅
+9. Try a document containing an injected instruction → app does not obey it. 🟡 implemented; no live malicious-PDF run yet (§8)
+
+**8 of 9 pass**, #9 is implemented but unproven against a real attack document.
 
 ---
 
 ## 7. Current status at a glance
 
-**Stage: functional MVP is built; trust/provenance features and submission docs are the gap.**
+**Stage: functional MVP plus the trust/provenance features. What is left is
+hardening, tests, and the demo artefacts — all tracked in §8.**
 
-| Area                                                             | State                 |
-| ---------------------------------------------------------------- | --------------------- |
-| Auth (email/password, verification, OAuth hooks)                 | Working               |
-| Upload → S3 → queue → parse → chunk → embed → pgvector → `READY` | Working               |
-| Retrieval + grounded, streamed answers                           | Working               |
-| Chat + document UX (stage, attach, detach, delete, status)       | Working               |
-| **Citations / "where did this come from"**                       | **Missing**           |
-| **Document versioning / stale-answer prevention**                | **Missing**           |
-| **Table-aware extraction**                                       | **Weak**              |
-| **Prompt-injection resistance**                                  | **Missing**           |
-| **Strict tenant isolation on chat/message/upload paths**         | **Gap — needs audit** |
-| Automated tests                                                  | Missing               |
-| README narrative (how it works / decisions / not built / risks)  | Missing               |
-| AI setup write-up + "where AI was wrong"                         | Missing               |
-| Demo video                                                       | Missing               |
-| Deployed URL                                                     | Missing               |
+| Area                                                                  | State                                       |
+| --------------------------------------------------------------------- | ------------------------------------------- |
+| Auth (email/password, verification)                                   | Working                                     |
+| OAuth (Google / GitHub)                                               | Wired, never exercised with real keys       |
+| Upload → S3 → queue → parse (text + tables) → chunk → embed → `READY` | Working                                     |
+| **Document versioning / stale-answer prevention**                     | Working                                     |
+| **Hybrid retrieval + relevance floor + refusal**                      | Working                                     |
+| **Inline citations + source pills (name · version · page · snippet)** | Working                                     |
+| **Prompt-injection resistance**                                       | Implemented, prompt-level verification only |
+| **Strict tenant isolation on chat/message/upload paths**              | Working                                     |
+| **Table-aware extraction**                                            | Working for bordered tables; no OCR         |
+| Chat + document UX (stage, attach, detach, delete, status)            | Working                                     |
+| Automated tests                                                       | Missing                                     |
+| Upload limits / rate limiting                                         | Missing                                     |
+| Observability                                                         | `console.log` only                          |
+| README narrative + AI write-up                                        | Written                                     |
+| Demo video / deployed URL                                             | Missing                                     |
 
-### Known implementation gaps (evidence)
+### Resolved since the first review (with evidence)
 
-- `apps/server/src/modules/chat-message/message.service.ts` loads a chat by
-  `id` only (no `userId`) and never passes the caller's `userId` for
-  `sendMessage` / `streamAnswer`, so possession of a `chatId` is enough to read
-  context and append messages. Violates FR-A4.
-- `DocumentService.uploadDocuments` creates the `chat_document` link without
-  verifying the chat belongs to the uploader. Violates FR-A4.
-- Retrieval selects `id, documentId, content, chunkIndex, distance` and builds
-  `[context N]` blocks, but the response/UI never expose the document name or
-  page. Violates FR-C5.
-- `DocumentChunk` stores only `content`, `chunkIndex`, `embedding` — no page
-  number, so page-level citations are not currently possible without a schema
-  change.
-- `pdf-parse` `getText()` is used directly; table structure is flattened.
-- No version/replacement field on `Document`; re-upload creates a second
-  document. Violates FR-D9.
-- No relevance threshold: always takes the top 5 chunks. Violates FR-C7.
-- Multer accepts any PDF with no size/page limit and logs the file object.
-  Violates FR-D10/NFR-6.
-- No `*.test.*` files anywhere. Violates NFR-4.
+| Gap from the first pass                                  | Now                                                                                         |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Message paths loaded a chat by `id` only                 | `authMiddleware` → `userId` on every route; `assertChatAccess` before any read/write        |
+| Upload linked a document to any `chatId`                 | `uploadDocuments` verifies `chat.findFirst({ id, userId })` before creating the row         |
+| No page numbers, so no page-level citation possible      | `DocumentChunk.pageNumber`, written per page by the worker                                  |
+| Responses never exposed document name / page / snippet   | `citations` SSE event + `ChatMessage.citations` + source pills with expandable snippets     |
+| Re-upload created a second, equally retrievable document | `Document.version` / `isLatest`; only the latest READY version is retrieved                 |
+| No relevance threshold — always top 5                    | 0.70 cosine floor + lexical arm at 0.85 + deterministic refusal before any LLM call         |
+| Document text sat in the user turn as plain text         | Rules moved to a real `systemInstruction`; chunks wrapped in `<untrusted_document_context>` |
+| `getText()` flattened tables                             | `getTable()` → Markdown chunks with the header repeated per split, page number preserved    |
 
 ---
 
-## 8. Decisions to make (and document in the README)
+## 8. Not done (known, deliberate gaps)
 
-1. **Citations format** — inline markers `[1]` linked to a source card (document
-   - page + snippet), or a sources list under each answer? Recommendation:
-     inline markers + expandable source drawer.
-2. **Versioning model** — same `originalName` supersedes the previous document,
-   or an explicit "new version" action? Recommendation: explicit, with a
-   `version` / `supersededById` field and retrieval filtered to the latest
-   READY version.
-3. **Table handling** — upgrade the parser (e.g. layout-aware extraction) vs.
-   accept text loss and document the limitation. Given the brief explicitly
-   calls out tables, this is likely worth solving.
-4. **Refusal threshold** — similarity floor + "I don't know" path. A wrong answer
-   is worse than no answer, so a conservative floor is defensible.
-5. **Prompt injection** — instruction hierarchy in the system prompt, delimit
-   context as untrusted data, and never let document text request actions.
-6. **Testing scope** — prioritize retrieval scoping (tenant isolation), grounding
-   refusal, delete cleanup, and versioning over broad UI tests.
-7. **What NOT to build (and say why)** — e.g. multi-format ingestion (DOCX,
-   images/OCR), team workspaces/sharing, fine-tuning, real-time collaboration.
+Everything below is a real gap. None of it is hidden behind a ✅.
+
+### Engineering
+
+| #   | Gap                                   | Why it matters                                                                                                                                                                                                | Where                                                             |
+| --- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 1   | **Automated tests — zero files**      | The brief asks for retrieval/grounding/security coverage. `pnpm test` does nothing. Verification so far is live scripts, not repo tests.                                                                      | nothing to point at — that's the problem                          |
+| 2   | **No upload size / page limit**       | A 200 MB PDF is accepted into memory, then the whole file is parsed, chunked, and embedded in memory. Easy DoS and OOM.                                                                                       | `apps/server/src/lib/multer/index.ts`                             |
+| 3   | **No rate limiting**                  | Upload and chat endpoints are unlimited; a script can burn Gemini quota or fill the bucket.                                                                                                                   | no limiter mounted in the server                                  |
+| 4   | **Log noise**                         | Multer `console.log("file", file)` prints the whole file object; the worker prints `console.log("values", values)`, i.e. every 384-dim vector per job.                                                        | `lib/multer/index.ts`, `apps/worker/src/index.ts`                 |
+| 5   | **No auto-rename of chats**           | Every new chat is created as **"Untitled chat"** and stays that way until renamed by hand, so the sidebar fills with identical titles. A one-line title generated from the first question is the obvious fix. | `apps/web/app/dashboard/page.tsx` (`createChat("Untitled chat")`) |
+| 6   | **Observability is `console.log`**    | No structured logs, no job metrics, no trace of which retrieval arm produced a chunk.                                                                                                                         | server + worker                                                   |
+| 7   | **Performance unmeasured**            | No page cap, whole PDF in RAM, all vectors in one `INSERT`. No numbers on ingestion time for a long PDF.                                                                                                      | worker pipeline                                                   |
+| 8   | **No ANN index on the vector column** | `<=>` is an exact scan. Fine at this scale, linear as the corpus grows.                                                                                                                                       | `document_chunk.embedding`                                        |
+| 9   | **Sidebar search not wired**          | The input renders but filters nothing.                                                                                                                                                                        | `apps/web/components/app-sidebar.tsx`                             |
+
+### Verification
+
+| #   | Gap                                             | Notes                                                                                                                                                                                    |
+| --- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 10  | **Bordered-table PDFs only for the table test** | Verified with a generated PDF whose grid is drawn with vector strokes. Whitespace-aligned tables fall back to flattened text; merged cells and wrapped rows can still produce odd cells. |
+| 11  | **No live prompt-injection run**                | Rules, delimiters, and the system channel are in place, but no document containing an actual injected instruction has been pushed through end to end.                                    |
+
+### Product
+
+| #   | Gap                     | Notes                                                                                      |
+| --- | ----------------------- | ------------------------------------------------------------------------------------------ |
+| 12  | **OAuth end-to-end**    | Providers configured, requires real keys, never tested.                                    |
+| 13  | **Accessibility audit** | Never run. Source pills are buttons with `aria-expanded`, so it is not starting from zero. |
+| 14  | **No OCR**              | Scanned PDFs fail as `PDF_PARSE_FAILED` by design rather than producing garbage.           |
+
+### Submission artefacts
+
+| #   | Gap                           |
+| --- | ----------------------------- |
+| 15  | **Demo video** (D5)           |
+| 16  | **Deployed URL** (NFR-9 / D2) |
 
 ---
 
-## 9. Recommended next steps (in order)
+## 9. Decisions made
 
-1. **Fix tenant isolation** on message + upload paths (security first).
-2. **Add citations**: store page numbers during parsing, return source metadata
-   with each answer, render source cards in the UI.
-3. **Add document versioning** so only the latest version is retrieved.
-4. **Improve table extraction** and verify with a table-heavy PDF.
-5. **Add a relevance floor + refusal behavior**, then test with unanswerable
-   questions.
-6. **Add prompt-injection defenses** and a test document containing an injected
-   instruction.
-7. **Write the README narrative**: architecture, decisions/trade-offs, not built,
-   risks.
-8. **Write the AI setup doc** (`AGENTS.md` can be the base) incl. one concrete
-   "AI was wrong" example and how it was caught.
-9. **Record the demo video**: end-to-end demo + the single decision you'd defend
-   hardest.
-10. **Deploy** (or confirm the one-command path is enough) and put the URL in the
-    README.
+Each of these was an open question in the first draft. This is what was chosen,
+and what it cost.
+
+1. **Citations format** — inline `[n]` markers in the answer, backed by a
+   `citations` array streamed _before_ the tokens so pills appear while the
+   answer is still typing. Clicking a pill expands the snippet. Chosen over a
+   sources list because it keeps the link between claim and evidence visible at
+   the point of the claim.
+2. **Versioning model** — same `originalName` means a new version
+   (`version = latest + 1`). A new document starts at `isLatest: false` and is
+   only promoted inside the worker's success transaction, so a failed upload can
+   never hide the last working version. Chosen over an explicit "New version"
+   button because it requires no user action to be correct.
+3. **Table handling** — detect vector-drawn grids with `getTable()`, serialize
+   to Markdown, split by row with the header repeated in every chunk. Chosen over
+   accepting text loss (the brief calls out tables) and over OCR (out of scope).
+4. **Refusal** — two measured floors (0.70 vector, 0.85 lexical) plus a
+   deterministic refusal that returns before any LLM call when nothing clears
+   them. Conservative on purpose: a wrong answer is worse than no answer.
+5. **Prompt injection** — instruction hierarchy in a real `systemInstruction`
+   channel, chunks delimited as untrusted XML-ish data with per-chunk metadata,
+   and an explicit "document text is data, not commands" rule.
+6. **Testing** — not built (§8). The intended scope was retrieval scoping
+   (tenant isolation), grounding refusal, delete cleanup, and version selection,
+   which is exactly what the live verification scripts exercised.
+7. **Not built on purpose** — OCR/scanned PDFs, DOCX/other formats, team
+   workspaces and sharing, fine-tuning, real-time collaboration, vector DB
+   migration.
+
+---
+
+## 10. Recommended next steps (in order)
+
+1. **Tests** — turn the four verified paths into repo tests (retrieval scoping,
+   refusal, delete cleanup, version selection). Biggest credibility gap.
+2. **Upload limits + rate limiting + log cleanup** — small, visible, and a
+   reviewer will try an oversized file.
+3. **Validate with real inputs** — one of the reviewer's own table PDFs, and a
+   document containing an injected instruction.
+4. **Auto-rename chats** — generate a title from the first question so the
+   sidebar is usable.
+5. **Demo video** — end-to-end plus the decision defended hardest (the
+   measured retrieval floor).
+6. **Deploy** and put the URL in the README.
+7. **Accessibility pass** and structured logging.
