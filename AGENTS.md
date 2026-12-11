@@ -6,7 +6,7 @@
 
 - User uploads PDFs → they're stored in S3 and queued for processing.
 - A BullMQ **worker** downloads the file, parses text, chunks it, generates embeddings, and stores chunks + vectors in Postgres (pgvector).
-- The **server** runs vector-similarity retrieval over the chat's attached docs and streams a Gemini response to the web client.
+- The **server** runs hybrid retrieval (vector + full-text, scoped to the chat's attached docs, latest READY versions only, with a relevance floor) and streams a Gemini response to the web client.
 - The **web** app is the chat UI (composer, message list, documents popover, sidebar).
 
 ## Monorepo layout
@@ -123,4 +123,8 @@ Local dev uses Docker for **only** db + redis (`pnpm compose:infra`); server/wor
 ## Docs
 
 - Long-form reference and decision records live in `docs/`, not here. Keep this file as the short always-on index.
-- Local dev, local production testing, EC2 deploy, and troubleshooting → `docs/DEPLOYMENT.md` (start here).
+- `README.md` → run instructions, architecture narrative, decisions/trade-offs, known risks.
+- `requirements.md` → requirements with per-item status; the known-gaps list is §8.
+- `FEATURES.md` → as-built feature reference (pipeline, retrieval, data model); known gaps are §16.
+- `docs/AI-USAGE.md` → AI setup, main prompts, and where the AI was wrong.
+- Deployment steps are not documented yet; local and production runs both go through the `pnpm` scripts.
