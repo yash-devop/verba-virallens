@@ -1,0 +1,47 @@
+enum DOCUMENT_STATUS {
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum DOCUMENT_ERROR_CODE {
+  INVALID_JOB_DATA
+  DOCUMENT_NOT_FOUND
+  S3_DOWNLOAD_FAILED
+  PDF_PARSE_FAILED
+  EMBEDDING_FAILED
+  CHUNKING_FAILED
+  SOMETHING_WENT_WRONG
+}
+
+model Document {
+  id           String               @id @default(cuid())
+  userId       String
+  mimeType     String
+  originalName String
+  storageKey   String
+  size         Int
+  status       DOCUMENT_STATUS      @default(PROCESSING)
+  errorCode    DOCUMENT_ERROR_CODE?
+  errorMessage String?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  user   User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chunks DocumentChunk[]
+  chats  ChatDocument[]
+
+  @@map("document")
+}
+
+model ChatDocument {
+  chatId     String
+  documentId String
+
+  chat     Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@id([chatId, documentId])
+  @@index([documentId])
+  @@map("chat_document")
+}
