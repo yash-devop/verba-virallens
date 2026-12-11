@@ -1,5 +1,12 @@
 import { PDFParse } from "pdf-parse";
 import { RetryableError } from "@repo/embeddings";
+import type { TableRows } from "./tables";
+
+export type ParsedPage = {
+  pageNumber: number;
+  text: string;
+  tables: TableRows[];
+};
 
 export const pdfParser = async (buffer: Buffer) => {
   try {
@@ -7,8 +14,30 @@ export const pdfParser = async (buffer: Buffer) => {
       data: buffer,
     });
 
-    const textContent = await parsingTool.getText();
-    return textContent;
+    try {
+      const textContent = await parsingTool.getText();
+      const tableContent = await parsingTool.getTable().catch((error) => {
+        console.warn(
+          "Table extraction failed, continuing without tables",
+          error,
+        );
+        return null;
+      });
+
+      const tablesByPage = new Map(
+        (tableContent?.pages ?? []).map((page) => [page.num, page.tables]),
+      );
+
+      const pages: ParsedPage[] = textContent.pages.map((page) => ({
+        pageNumber: page.num,
+        text: page.text,
+        tables: tablesByPage.get(page.num) ?? [],
+      }));
+
+      return { pages };
+    } finally {
+      await parsingTool.destroy();
+    }
   } catch (error) {
     throw new RetryableError("PDF_PARSE_FAILED", "PDF Parsing failed", {
       cause: error,

@@ -1,10 +1,15 @@
 import { Prisma, prisma } from "@repo/db";
-import { NonRetryableError, RetryableError, getEmbeddings } from "@repo/embeddings";
+import {
+  NonRetryableError,
+  RetryableError,
+  getEmbeddings,
+} from "@repo/embeddings";
 import { downloadFromS3 } from "@repo/utils";
 import { Job, randomUUID, Worker } from "bullmq";
 import { chunkText } from "./lib/chunk";
 import { cleanText, pdfParser } from "./lib/pdf-parse";
 import { redisClient } from "./lib/redis";
+import { chunkTables } from "./lib/tables";
 
 const documentWorker = new Worker(
   "document-queue",
@@ -38,10 +43,11 @@ const documentWorker = new Worker(
 
       const pages = parsedPdf.pages
         .map((page) => ({
-          pageNumber: page.num,
+          pageNumber: page.pageNumber,
           text: cleanText(page.text),
+          tables: page.tables,
         }))
-        .filter((page) => page.text.length > 0);
+        .filter((page) => page.text.length > 0 || page.tables.length > 0);
 
       if (pages.length === 0) {
         throw new NonRetryableError(
@@ -52,11 +58,18 @@ const documentWorker = new Worker(
 
       const chunkedPages = await Promise.all(
         pages.map(async (page) => {
-          const pageChunks = await chunkText(page.text);
-          return pageChunks.map((content) => ({
-            content,
-            pageNumber: page.pageNumber,
-          }));
+          const pageChunks = page.text ? await chunkText(page.text) : [];
+
+          return [
+            ...pageChunks.map((content) => ({
+              content,
+              pageNumber: page.pageNumber,
+            })),
+            ...chunkTables(page.tables).map((content) => ({
+              content,
+              pageNumber: page.pageNumber,
+            })),
+          ];
         }),
       );
 
