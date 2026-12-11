@@ -34,27 +34,36 @@ const documentWorker = new Worker(
 
       console.log("PARSED Document Id => ", documentId);
       const pdfBuffer = await downloadFromS3(document.storageKey);
-      const parsedPdfText = await pdfParser(pdfBuffer);
-      const cleanPdfText = cleanText(parsedPdfText.text);
+      const parsedPdf = await pdfParser(pdfBuffer);
 
-      if (!cleanPdfText) {
+      const pages = parsedPdf.pages
+        .map((page) => ({
+          pageNumber: page.num,
+          text: cleanText(page.text),
+        }))
+        .filter((page) => page.text.length > 0);
+
+      if (pages.length === 0) {
         throw new NonRetryableError(
           "PDF_PARSE_FAILED",
           "PDF contains no readable text",
         );
       }
 
-      const chunks = await chunkText(cleanPdfText);
+      const chunkedPages = await Promise.all(
+        pages.map(async (page) => {
+          const pageChunks = await chunkText(page.text);
+          return pageChunks.map((content) => ({
+            content,
+            pageNumber: page.pageNumber,
+          }));
+        }),
+      );
 
-      // const dbData = chunks.map((chunk, idx) => {
-      //   return {
-      //     chunkIndex: idx,
-      //     content: chunk,
-      //     documentId: documentId ?? "",
-      //   };
-      // });
-
-      const embeddings: number[][] = await getEmbeddings(chunks);
+      const chunks = chunkedPages.flat();
+      const embeddings: number[][] = await getEmbeddings(
+        chunks.map((chunk) => chunk.content),
+      );
 
       const values = chunks.map((chunk, idx) => {
         const vector = `[${embeddings[idx]?.join(",")}]`;
@@ -62,8 +71,9 @@ const documentWorker = new Worker(
         return Prisma.Prisma.sql`(
     ${randomUUID()},
     ${documentId},
-    ${chunk},
+    ${chunk.content},
     ${idx},
+    ${chunk.pageNumber},
     NOW(),
     NOW(),
     ${vector}::vector
@@ -72,19 +82,47 @@ const documentWorker = new Worker(
 
       await prisma.$executeRaw`
   INSERT INTO "document_chunk"
-    ("id", "documentId", "content", "chunkIndex", "createdAt", "updatedAt", "embedding")
+    ("id", "documentId", "content", "chunkIndex", "pageNumber", "createdAt", "updatedAt", "embedding")
   VALUES ${Prisma.Prisma.join(values, ",")}
 `;
       console.log("values", values);
       console.log("length", embeddings.length);
 
-      await prisma.document.update({
-        where: {
-          id: documentId,
-        },
-        data: {
-          status: "READY",
-        },
+      await prisma.$transaction(async (tx) => {
+        const newerReady = await tx.document.findFirst({
+          where: {
+            userId: document.userId,
+            originalName: document.originalName,
+            version: { gt: document.version },
+            status: "READY",
+          },
+          select: { id: true },
+        });
+
+        const isLatest = !newerReady;
+
+        if (isLatest) {
+          await tx.document.updateMany({
+            where: {
+              userId: document.userId,
+              originalName: document.originalName,
+              id: { not: document.id },
+            },
+            data: {
+              isLatest: false,
+            },
+          });
+        }
+
+        await tx.document.update({
+          where: {
+            id: document.id,
+          },
+          data: {
+            status: "READY",
+            isLatest,
+          },
+        });
       });
     } catch (error) {
       console.error(`Document processing failed: ${documentId}`, error);
