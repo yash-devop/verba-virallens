@@ -1,0 +1,151 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@source "../../../apps/web/src/**/*.{ts,tsx}";
+@source "./components/**/*.{ts,tsx}";
+
+:root {
+  --background: oklch(100% 0 0);
+  --foreground: oklch(23.8% 0 0);
+
+  --radius: 0.625rem;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+
+  --foreground-light: oklch(44.6% 0 0);
+  --foreground-lighter: oklch(55.5% 0 0);
+  --foreground-muted: oklch(64.1% 0 0);
+
+  --primary: oklch(58.5% 0.204 259.8);
+  --primary-foreground: oklch(98.5% 0 0);
+
+  --primary-light: oklch(70.7% 0.165 254.6);
+  --primary-lighter: oklch(88.2% 0.059 254.1);
+  --primary-500: oklch(54.6% 0.215 262.9);
+
+  --secondary: oklch(100% 0 0);
+  --secondary-foreground: oklch(24.8% 0 0);
+
+  --muted: oklch(95.3% 0 0);
+  --muted-foreground: oklch(72.3% 0 0);
+
+  --accent: oklch(95.3% 0 0);
+  --accent-foreground: oklch(24.8% 0 0);
+
+  --destructive: oklch(62.7% 0.194 33.4);
+  --destructive-light: oklch(88.7% 0.047 31.5);
+  --destructive-lighter: oklch(94.1% 0.024 31.4);
+  --destructive-foreground: oklch(24.8% 0 0);
+
+  --border: oklch(85.3% 0 0);
+  --border-light: oklch(72.4% 0 0);
+  --border-lighter: oklch(85.3% 0 0);
+  --border-constrast: oklch(90.4% 0 0);
+
+  --card: oklch(100% 0 0);
+  --card-foreground: oklch(23.8% 0 0);
+
+  --popover: oklch(100% 0 0);
+  --popover-foreground: oklch(23.8% 0 0);
+
+  --input: oklch(85.3% 0 0);
+  --ring: oklch(58.5% 0.204 259.8);
+
+  --sidebar: oklch(100% 0 0);
+  --sidebar-foreground: oklch(23.8% 0 0);
+  --sidebar-primary: oklch(24.8% 0 0);
+  --sidebar-primary-foreground: oklch(98.4% 0 0);
+  --sidebar-accent: oklch(95.3% 0 0);
+  --sidebar-accent-foreground: oklch(24.8% 0 0);
+  --sidebar-border: var(--border-lighter);
+  --sidebar-ring: oklch(58.5% 0.204 259.8);
+
+  --inter: Inter;
+}
+@theme {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-foreground-light: var(--foreground-light);
+  --color-foreground-lighter: var(--foreground-lighter);
+
+  --color-primary: var(--primary);
+  --color-primary-light: var(--primary-light);
+  --color-primary-lighter: var(--primary-lighter);
+  --color-primary-500: var(--primary-500);
+  --color-primary-foreground: var(--primary-foreground);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-destructive: var(--destructive);
+  --color-destructive-light: var(--destructive-light);
+  --color-destructive-lighter: var(--destructive-lighter);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  --color-border: var(--border);
+  --color-border-light: var(--border-light);
+  --color-border-lighter: var(--border-lighter);
+  --color-border-constrast: var(--border-constrast);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --font-inter: var(--inter);
+
+  --text-xxs: 0.6875rem;
+  --text-xxs--line-height: 1rem;
+}
+
+/* Motion tokens.
+ *
+ * These live in a plain `:root` rather than `@theme` on purpose. Tailwind v4
+ * tree-shakes `@theme` entries and only emits a custom `--duration-*` when it
+ * has already generated a matching `duration-*` utility for it, so a custom
+ * duration silently never reaches the stylesheet. A plain `:root` is always
+ * emitted. Consume these with explicit arbitrary values —
+ * `duration-[var(--duration-ui)]` — rather than relying on namespace
+ * inference.
+ *
+ * Named curves rather than the built-in `ease` / `ease-out`, which are too weak
+ * to read as deliberate. `ease-in` is deliberately absent from the palette: it
+ * delays the moment the user is watching and reads as sluggish on UI. */
+@layer base {
+  :root {
+    --ease-out-ui: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out-ui: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+    --duration-fast: 160ms;
+    --duration-ui: 200ms;
+    --duration-reveal: 420ms;
+  }
+}
+
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
