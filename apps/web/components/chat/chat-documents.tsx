@@ -35,6 +35,7 @@ import {
 } from "@/lib/query/api/documents";
 import { getApiError } from "@/lib/axios";
 import { toast } from "@/components/toasts/index";
+import { VersionBadge } from "./version-badge";
 
 const statusStyles: Record<DocumentStatus, string> = {
   PROCESSING: "bg-amber-500/10 text-amber-600",
@@ -145,6 +146,7 @@ export function ChatDocuments({ chatId, documents }: ChatDocumentsProps) {
             className="flex min-w-0 items-center gap-1.5 animate-in fade-in-0 will-change-transform"
           >
             <span className="truncate">{activeDocument.originalName}</span>
+            <VersionBadge version={activeDocument.version} />
             <span className="hidden items-center md:flex">
               <StatusBadge status={activeDocument.status} />
             </span>
@@ -213,7 +215,10 @@ export function ChatDocuments({ chatId, documents }: ChatDocumentsProps) {
                 >
                   <IconFileText className="size-4 shrink-0 text-foreground-lighter" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs">{doc.originalName}</p>
+                    <p className="flex items-center gap-1.5">
+                      <span className="truncate text-xs">{doc.originalName}</span>
+                      <VersionBadge version={doc.version} />
+                    </p>
                     <p className="flex items-center gap-1.5">
                       <StatusBadge status={doc.status} />
                       {doc.status === "FAILED" && doc.errorMessage && (
@@ -291,8 +296,9 @@ export function ChatDocuments({ chatId, documents }: ChatDocumentsProps) {
                     className="flex items-center gap-2 rounded px-2 py-1.5 hover:bg-accent"
                   >
                     <IconFileText className="size-4 shrink-0 text-foreground-lighter" />
-                    <span className="min-w-0 flex-1 truncate text-xs">
-                      {doc.originalName}
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                      <span className="truncate text-xs">{doc.originalName}</span>
+                      <VersionBadge version={doc.version} />
                     </span>
                     <StatusBadge status={doc.status} />
                     <TooltipProvider delay={300}>

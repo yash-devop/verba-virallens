@@ -1,5 +1,7 @@
 import { cn } from "@/lib/cn";
+import type { Citation } from "@/lib/query/api/messages";
 import { MarkdownContent } from "./markdown-content";
+import { SourceCitations } from "./source-citations";
 
 export type MessageRole = "user" | "assistant";
 
@@ -11,11 +13,13 @@ const roleStyles: Record<MessageRole, string> = {
 interface MessageProps extends React.ComponentProps<"div"> {
   role?: MessageRole;
   pending?: boolean;
+  citations?: Citation[];
 }
 
 export function Message({
   role = "assistant",
   pending = false,
+  citations,
   className,
   children,
   ...props
@@ -41,7 +45,12 @@ export function Message({
           children
         )
       ) : (
-        <MarkdownContent content={String(children ?? "")} />
+        <>
+          <MarkdownContent content={String(children ?? "")} />
+          {citations && citations.length > 0 && (
+            <SourceCitations citations={citations} />
+          )}
+        </>
       )}
     </div>
   );

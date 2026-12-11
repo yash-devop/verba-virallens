@@ -2,7 +2,11 @@
 
 import { useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChatMessage, streamMessage } from "@/lib/query/api/messages";
+import {
+  Citation,
+  ChatMessage,
+  streamMessage,
+} from "@/lib/query/api/messages";
 import { queryKeys } from "@/lib/query/keys";
 
 export function useSendMessage(chatId: string) {
@@ -38,9 +42,28 @@ export function useSendMessage(chatId: string) {
     });
   };
 
+  const upsertStreamingCitations = (citations: Citation[]) => {
+    const streamingId = streamingIdRef.current;
+    if (!streamingId) return;
+    queryClient.setQueryData<ChatMessage[]>(queryKey, (current = []) => {
+      const index = current.findIndex((m) => m.id === streamingId);
+      if (index === -1) return current;
+      const copy = [...current];
+      const target = copy[index];
+      if (!target) return copy;
+      copy[index] = { ...target, citations };
+      return copy;
+    });
+  };
+
   return useMutation({
     mutationFn: (message: string) =>
-      streamMessage(chatId, message, upsertStreamingToken),
+      streamMessage(
+        chatId,
+        message,
+        upsertStreamingToken,
+        upsertStreamingCitations,
+      ),
     onMutate: async (message: string) => {
       await queryClient.cancelQueries({ queryKey });
 

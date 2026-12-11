@@ -2,11 +2,21 @@ import { api } from "@/lib/axios";
 
 export type MessageRole = "USER" | "ASSISTANT";
 
+export interface Citation {
+  index: number;
+  documentId: string;
+  originalName: string;
+  version: number;
+  pageNumber: number | null;
+  snippet: string;
+}
+
 export interface ChatMessage {
   id: string;
   chatId: string;
   role: MessageRole;
   message: string;
+  citations?: Citation[] | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -14,6 +24,7 @@ export interface ChatMessage {
 export interface StreamMessageResult {
   chatMessage: ChatMessage;
   assistantMessage: ChatMessage;
+  citations: Citation[];
   llmresponse: string;
 }
 
@@ -40,6 +51,7 @@ export async function streamMessage(
   chatId: string,
   userMessage: string,
   onToken: (delta: string) => void,
+  onCitations?: (citations: Citation[]) => void,
 ): Promise<StreamMessageResult> {
   const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
   const response = await fetch(
@@ -81,6 +93,9 @@ export async function streamMessage(
     if (event === "token") {
       const payload = JSON.parse(data) as { text: string };
       onToken(payload.text);
+    } else if (event === "citations") {
+      const payload = JSON.parse(data) as { citations?: Citation[] };
+      onCitations?.(payload.citations ?? []);
     } else if (event === "done") {
       const payload = JSON.parse(data) as { data: StreamMessageResult };
       result = payload.data;

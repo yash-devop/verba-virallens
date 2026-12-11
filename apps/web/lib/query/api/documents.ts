@@ -9,6 +9,8 @@ export interface ChatDocument {
   originalName: string;
   storageKey: string;
   size: number;
+  version: number;
+  isLatest: boolean;
   status: DocumentStatus;
   errorCode: string | null;
   errorMessage: string | null;
@@ -20,6 +22,7 @@ export interface UploadedDocument {
   id: string;
   originalName: string;
   status: DocumentStatus;
+  version: number;
 }
 
 export interface DocumentApiResponse<T> {

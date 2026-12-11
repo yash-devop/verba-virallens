@@ -189,6 +189,7 @@ function ChatContentView({ chatId }: { chatId: string }) {
                 <Message
                   key={message.id}
                   role={message.role === "USER" ? "user" : "assistant"}
+                  citations={message.citations ?? undefined}
                   pending={
                     isSending &&
                     message.id.startsWith("optimistic-") &&

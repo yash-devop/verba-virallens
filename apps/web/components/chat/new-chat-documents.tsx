@@ -23,6 +23,7 @@ import {
 import { cn } from "@/lib/cn";
 import { useAllDocuments } from "@/hooks/chats/use-all-documents";
 import type { DocumentStatus } from "@/lib/query/api/documents";
+import { VersionBadge } from "./version-badge";
 
 const statusStyles: Record<DocumentStatus, string> = {
   PROCESSING: "bg-amber-500/10 text-amber-600",
@@ -201,7 +202,10 @@ export function NewChatDocuments({
               >
                 <IconFileText className="size-4 shrink-0 text-foreground-lighter" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs">{doc.originalName}</p>
+                  <p className="flex items-center gap-1.5">
+                    <span className="truncate text-xs">{doc.originalName}</span>
+                    <VersionBadge version={doc.version} />
+                  </p>
                   <p className="flex items-center gap-1.5">
                     <StatusBadge status={doc.status} />
                   </p>
@@ -231,8 +235,9 @@ export function NewChatDocuments({
                   className="flex items-center gap-2 rounded px-2 py-1.5 hover:bg-accent"
                 >
                   <IconFileText className="size-4 shrink-0 text-foreground-lighter" />
-                  <span className="min-w-0 flex-1 truncate text-xs">
-                    {doc.originalName}
+                  <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                    <span className="truncate text-xs">{doc.originalName}</span>
+                    <VersionBadge version={doc.version} />
                   </span>
                   <StatusBadge status={doc.status} />
                   <TooltipProvider delay={300}>
