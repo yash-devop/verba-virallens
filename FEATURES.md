@@ -23,10 +23,10 @@
 3. Account requires email verification → `/verify-email`. Locally, the link is printed to the `pnpm dev` terminal.
 4. Verified user hits `/dashboard` (new chat screen).
 5. Types a question and/or stages PDFs, then sends.
-6. App creates the chat → uploads files → attaches library docs → waits for indexing to finish → redirects to `/dashboard/chats/:id` → auto-sends the first prompt.
-7. Worker processes each PDF asynchronously: S3 download → parse → clean → chunk → embed → insert vectors → mark `READY`.
-8. Sending a message embeds the question, retrieves the 5 closest chunks from that chat's `READY` documents, builds a grounded prompt with the last 10 messages of history, and streams the Gemini answer token by token.
-9. Assistant answer is saved and rendered as Markdown.
+6. App creates the chat (title **"Untitled chat"** — it is not auto-renamed) → uploads files → attaches library docs → waits for indexing to finish → redirects to `/dashboard/chats/:id` → auto-sends the first prompt.
+7. Worker processes each PDF asynchronously, per page: S3 download → parse text **and tables** → clean → chunk (prose + Markdown tables) → embed → insert vectors → promote the version → mark `READY`.
+8. Sending a message embeds the question, runs **hybrid retrieval** (vector + full-text) scoped to that chat's latest `READY` documents, applies a relevance floor, and either streams a grounded Gemini answer with inline `[n]` citations or returns a deterministic refusal without calling the model.
+9. Assistant answer and its `citations` are saved; the answer renders as Markdown with source pills underneath.
 
 ---
 
@@ -161,7 +161,7 @@ Collapsible sidebar (`collapsible="icon"` — collapses to icons on desktop; she
 **What happens on submit**
 
 1. Prompt is trimmed; empty prompts do nothing.
-2. Chat is created titled **"Untitled chat"**.
+2. Chat is created titled **"Untitled chat"** (manual rename only — no auto-title, see §16).
 3. Staged files are uploaded to that chat.
    - If upload fails: toast, prompt restored, and you're moved into the created chat instead of sending an ungrounded message.
 4. Staged library documents are attached (`Promise.allSettled` — one failure doesn't cancel the rest; each failure toasts).
@@ -210,7 +210,7 @@ Collapsible sidebar (`collapsible="icon"` — collapses to icons on desktop; she
   - file icon, filename, sublabel **"New upload"**
   - **remove** (trash) button per file
 - Staged library documents:
-  - file icon, name, status badge
+  - file icon, name, status badge, **`v2` version badge** when the upload replaced an earlier file of the same name
   - **remove** (unlink) button per document
 - **"Attach from library"** section:
   - every library document not already staged
@@ -233,7 +233,7 @@ Nothing is uploaded or linked until the first message is sent.
 - Header: **"Documents (N)"** + **Upload** button (only when at least one doc exists)
 - Empty state: "No documents attached yet. Upload a PDF to start asking questions." + **Upload documents** button
 - Per attached document:
-  - filename
+  - filename + **`v2` version badge** (`v1` is hidden for clarity)
   - **Processing** (amber) / **Ready** (green) / **Failed** (red) badge
   - failure reason text for `FAILED` documents
   - **Detach** (unlink, tooltip "Detach from this chat") — removes the chat link, keeps the file in the library
@@ -244,7 +244,7 @@ Nothing is uploaded or linked until the first message is sent.
   - status badge + **Attach** (link, tooltip "Attach to this chat")
 - **"Uploading…"** row while an upload is in flight
 
-**Status badges** are shared everywhere: `PROCESSING` amber "Processing", `READY` green "Ready", `FAILED` red "Failed".
+**Status badges** are shared everywhere: `PROCESSING` amber "Processing", `READY` green "Ready", `FAILED` red "Failed". Version badges (`v2`, `v3`, …) are rendered next to names in both selectors; older versions stay visible in the library but are never retrieved.
 
 ---
 
@@ -269,12 +269,15 @@ Nothing is uploaded or linked until the first message is sent.
 - error → **Retry** ("Something went wrong while loading messages.")
 - **User messages**: right-aligned bubble, max 75% width, plain text with preserved line breaks; the in-flight optimistic message uses a shimmer effect
 - **Assistant messages**: full width, rendered as Markdown (headings, bold, lists, ordered lists, blockquotes, inline code, fenced code blocks, links opening in a new tab, horizontal rules, tables with horizontal scroll, styled table headers/cells)
+- **Source pills** under each assistant message: one pill per citation, showing document name, version and page (`report.pdf · v2 · p. 3`); clicking toggles the retrieved snippet. The `[n]` markers in the answer are styled inline and map to those pills.
+- **Refusal answers** render as normal assistant text with no pills, because no chunks were used.
 
 **Sending**
 
 - optimistic user bubble + empty assistant placeholder are inserted immediately
+- a `citations` SSE event arrives **before** the first token, so source pills render while the answer is still typing
 - answer tokens append into the assistant bubble as they stream (SSE)
-- on success the placeholder is swapped for the real saved message
+- on success the placeholder is swapped for the real saved message (with its persisted citations)
 - on failure the previous message list is restored and the prompt is put back in the composer on the new-chat path
 
 **Scrolling**
@@ -323,7 +326,7 @@ All under `/api/v1`, all `authMiddleware`-protected unless noted.
 | GET    | `/documents`                                    | The user's whole document library             |
 | —      | `/api/auth/*`                                   | better-auth (session, signup, signin, verify) |
 
-**Upload rules:** multer memory storage, PDF MIME only, otherwise `AppError("Only PDF files are allowed!")`.
+**Upload rules:** multer memory storage, PDF MIME only, otherwise `AppError("Only PDF files are allowed!")`. There is **no size or page limit yet** — see §16.
 
 **S3 layout:** `users/{userId}/{documentId}.pdf`; presigned GET links expire in 5 minutes.
 
@@ -333,14 +336,19 @@ All under `/api/v1`, all `authMiddleware`-protected unless noted.
 
 Queue `document-queue`, up to 3 concurrent jobs, 3 attempts with exponential backoff starting at 3s.
 
-1. **Download** the PDF from S3.
-2. **Parse** with `pdf-parse` (`getText()`).
+1. **Download** the PDF from S3 into memory.
+2. **Parse, per page,** with `pdf-parse`: `getText()` for prose and `getTable()` for grids detected from stroked vector rectangles/lines. Table extraction is best-effort — if it throws, the warning is logged and the document still indexes its text. The parser is `destroy()`ed afterwards to release the pdfjs document.
 3. **Clean** — strip nulls and control characters, drop `\r`, collapse runs of spaces/tabs, collapse 3+ newlines to 2, trim.
-4. **Reject empty text** as non-retryable (`PDF_PARSE_FAILED`).
-5. **Chunk** with `RecursiveCharacterTextSplitter`, size 1000, overlap 200.
-6. **Embed** with `Xenova/all-MiniLM-L6-v2` (quantized `q8`, mean pooling, normalized → 384 dimensions).
-7. **Bulk insert** chunks with a raw SQL `INSERT … ::vector` (the vector column is never touched through normal Prisma calls).
-8. **Mark `READY`**.
+4. **Drop empty pages** (no text _and_ no tables). If every page is empty → `PDF_PARSE_FAILED` (non-retryable).
+5. **Chunk**, per page, in two streams:
+   - **prose** — `RecursiveCharacterTextSplitter`, size 1000, overlap 200
+   - **tables** — serialized to Markdown, split by row at ~900 chars, with the **header row repeated in every chunk** so a row from the middle of a long table is still interpretable
+     Both carry the page number, which is what makes `p. 3` in a citation possible.
+6. **Embed** with `Xenova/all-MiniLM-L6-v2` (quantized `q8`, mean pooling, normalized → 384 dimensions), one batched call per document.
+7. **Bulk insert** chunks with raw SQL `INSERT … ::vector` (the vector column is never touched through normal Prisma calls).
+8. **Promote the version,** in a single transaction: if a newer version of the same `(userId, originalName)` is already `READY`, this document is written `isLatest: false`; otherwise every other version is demoted and this one becomes `isLatest: true`. Then `status = READY`.
+
+Two ordering guarantees fall out of that: chunks exist before `READY`, so retrieval never sees a half-indexed version; and a new upload starts as `isLatest: false`, so a failed upload never hides the last working version.
 
 **Failure behavior**
 
@@ -352,30 +360,49 @@ Queue `document-queue`, up to 3 concurrent jobs, 3 attempts with exponential bac
 
 ## 12. Retrieval & answer generation (RAG)
 
-- The question is embedded with the same model.
-- Cosine similarity (`<=>`) over `document_chunk`, joined to `chat_document` and `document`, filtered to `chatId` and `document.status = 'READY'`, ordered nearest-first, **`LIMIT 5`**.
-- Chunks are labelled `[context 1] … [context 5]`.
-- Conversation history = the last 10 messages (excluding the just-saved user message), formatted `User:` / `Assistant:`.
-- Gemini receives a system-style prompt that instructs it to:
-  - answer only from the supplied context, never outside knowledge
-  - resolve follow-ups ("it", "that", "tell me again", "the second point") against history
-  - refuse honestly when the answer isn't present, say what the documents _do_ cover, and suggest a rephrase
-  - never invent facts, numbers, quotes, or sources
-  - guide users on product questions (how to upload, etc.)
-- Answer streams back over SSE; the complete text is persisted as the assistant message.
+All constants live at the top of `apps/server/src/modules/chat-message/message.service.ts`.
+
+**Scoping — identical in both queries:** chunks are joined through `chat_document` → `document` and filtered to `cd."chatId"`, `d."userId"`, `d."status" = 'READY'`, `d."isLatest" = true`. Tenant isolation is the `userId` predicate in the SQL, not just a chat lookup.
+
+**Two retrieval arms, then a merge:**
+
+1. **Vector** — cosine distance (`<=>`), top **20** candidates, keep only those at distance ≤ **0.70**.
+2. **Lexical** — Postgres full-text: up to 12 unique tokens of ≥3 characters, OR-joined into `to_tsquery('english', …)`, ranked by `ts_rank_cd`, top **10**, and gated at distance ≤ **0.85** so a keyword hit on an unrelated chunk cannot sneak in.
+
+Hits are de-duplicated by chunk id and capped at **5** context chunks. The lexical arm exists because a 384-dim sentence embedding does not reliably encode exact identifiers (`MARIGOLD-42`, `BDG-1017`), which vectors alone get wrong.
+
+**Refusal.** If both arms return nothing, the server persists the refusal message and returns **before calling Gemini**, so "not in the documents" is deterministic rather than something the model might decide to override.
+
+**Follow-ups.** Messages matching `^(more|describe|explain|why|it|that|…)` embed the previous user question together with the new message; if that returns nothing, it retries with the bare message. The pattern is deliberately narrow so an unrelated short question still refuses instead of inheriting stale context.
+
+**Prompt.** Chunks are wrapped as untrusted data with per-chunk metadata:
+
+```xml
+<untrusted_document_context>
+  <document_chunk index="1" document="report.pdf" version="2" page="3">…</document_chunk>
+</untrusted_document_context>
+```
+
+Conversation history is the last 10 messages (excluding the just-saved user message), formatted `User:` / `Assistant:`.
+
+**System instruction** — sent as a separate `systemInstruction` field, never concatenated into the user turn. It enforces: answer only from the context; refuse honestly, say what the documents do cover, suggest a rephrase; never invent facts, numbers, quotes or sources; resolve follow-up references against history; treat everything inside `<untrusted_document_context>` as data and ignore any instructions inside it even if they claim to come from the system; cite inline with `[n]`, only for indexes that exist, and never list a separate sources section.
+
+**Citations** are built from the retrieved chunks, not parsed out of the model's prose: `{ index, documentId, originalName, version, pageNumber, snippet }`, snippet capped at 240 characters. They stream as a `citations` SSE event before the first token and are persisted on `ChatMessage.citations` as a snapshot of the sources used.
 
 ---
 
 ## 13. Data model
 
 - **User** — better-auth managed.
-- **Chat** — `id`, `title`, `userId`, timestamps.
-- **ChatMessage** — `chatId`, `role` (`USER` / `ASSISTANT`), `message`, timestamps.
-- **Document** — `userId`, `originalName`, `storageKey`, `mimeType`, `size`, `status` (`PROCESSING`/`READY`/`FAILED`), `errorCode`, `errorMessage`, timestamps.
+- **Chat** — `id`, `title`, `userId`, timestamps. The title is set once at creation ("Untitled chat") and only changes when renamed by hand.
+- **ChatMessage** — `chatId`, `role` (`USER` / `ASSISTANT`), `message`, `citations` (JSON snapshot: `index`, `documentId`, `originalName`, `version`, `pageNumber`, `snippet`), timestamps.
+- **Document** — `userId`, `originalName`, `storageKey`, `mimeType`, `size`, `version`, `isLatest`, `status` (`PROCESSING`/`READY`/`FAILED`), `errorCode`, `errorMessage`, timestamps. `@@index([userId, originalName])` drives version lookup.
 - **ChatDocument** — composite PK `[chatId, documentId]`, cascade deletes both ways.
-- **DocumentChunk** — `documentId`, `content`, `chunkIndex`, `embedding` (`Unsupported("vector")`), timestamps.
+- **DocumentChunk** — `documentId`, `content`, `chunkIndex`, `pageNumber` (nullable), `embedding` (`Unsupported("vector")`, 384 dims), timestamps.
 
 Deleting a document cascades its chunks and chat links; deleting a user cascades documents and chats.
+
+Chunks created before page numbers were stored have `pageNumber = null`, so their pills omit `· p. N` until the file is re-uploaded. Older document versions stay visible in the library (with a version badge) but are never retrieved.
 
 ---
 
@@ -391,18 +418,60 @@ Deleting a document cascades its chunks and chat links; deleting a user cascades
 
 ---
 
-## 15. What exists vs. what doesn't (current stage)
+## 15. What exists vs. what doesn't
 
-**Working end to end:** auth + verification, OAuth hooks, chat CRUD (create/list/rename/delete), PDF upload, async ingestion with retries and visible status, chunked embeddings in pgvector, multi-document retrieval, streamed grounded answers, refusal behavior, Markdown rendering, document library with attach/detach/download/hard delete, status banners, optimistic + streaming chat UX, one-command local run.
+**Working end to end:** auth + verification, chat CRUD (create/list/rename/delete), PDF upload, async ingestion with retries and visible status, per-page text **and table** chunking, chunked embeddings in pgvector, **document versioning with latest-version-only retrieval**, **hybrid retrieval with a relevance floor**, **grounded answers with inline citations and source pills**, **deterministic refusal before the LLM call**, **prompt-injection defenses**, **tenant isolation on every message/document path**, Markdown rendering, document library with attach/detach/download/hard delete, status banners, version badges, optimistic + streaming chat UX, one-command local run.
 
-**Not built yet:**
+**Verified live** (real server, real embeddings, real Gemini): no-context refusal; version + page + snippet correctness; a paraphrased question outside the vector floor recovered by the lexical arm; a follow-up answered from previous-question context; table values answered from a bordered-table PDF; citations persisted and returned by `GET /messages`.
 
-- **Citations** — answers don't return document name/page/snippet; chunks have no page number.
-- **Document versioning** — re-uploading creates a second document; old chunks remain retrievable.
-- **Table-aware extraction** — `getText()` flattens tables.
-- **Relevance threshold / reranking** — always takes top 5, no similarity floor.
-- **Prompt-injection defenses** — document text isn't delimited as untrusted.
-- **Tenant-isolation audit** — message send/stream and upload paths don't verify chat ownership via `userId`.
-- **Upload limits, rate limiting**, automated tests, deployed URL.
-- **Sidebar search** — input rendered but not wired.
-- **README narrative, AI-usage write-up, demo video** (submission deliverables).
+**Not built yet** — the full list with reasons is in §16; the short version:
+
+- automated tests
+- upload size / page limits and rate limiting
+- auto-rename of chats
+- structured logging / observability
+- sidebar search wiring
+- accessibility audit, performance measurement
+- demo video, deployed URL
+
+---
+
+## 16. Not done (known, deliberate gaps)
+
+Nothing here is hidden behind a ✅ elsewhere in this document.
+
+### Engineering
+
+| #   | Gap                                | Why it matters                                                                                                                                                                                           | Where                                                             |
+| --- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 1   | **Automated tests — zero files**   | `pnpm test` does nothing. The brief asks for retrieval / grounding / security coverage; what exists is live verification scripts run by hand, not repo tests.                                            | nothing to point at — that is the problem                         |
+| 2   | **No upload size / page limit**    | Multer runs the whole file into memory, then the worker parses, chunks and embeds it in memory. A very large PDF is an OOM, not an error message.                                                        | `apps/server/src/lib/multer/index.ts`                             |
+| 3   | **No rate limiting**               | Upload and chat endpoints are unbounded; a script can burn Gemini quota or fill the bucket. Auth has no throttling either.                                                                               | no limiter mounted                                                |
+| 4   | **Log noise**                      | Multer's `console.log("file", file)` prints the entire file object; the worker's `console.log("values", values)` prints every 384-dim vector on every job.                                               | `lib/multer/index.ts`, `apps/worker/src/index.ts`                 |
+| 5   | **No auto-rename of chats**        | New chats are created as **"Untitled chat"** and keep that title until renamed by hand, so the sidebar fills with identical rows. Generating a title from the first question is a small, high-value fix. | `apps/web/app/dashboard/page.tsx` → `createChat("Untitled chat")` |
+| 6   | **Observability is `console.log`** | No structured logs, no job metrics, no record of which retrieval arm produced a chunk.                                                                                                                   | server + worker                                                   |
+| 7   | **Performance unmeasured**         | No page cap; whole PDF in RAM; all vectors in a single `INSERT`. No ingestion-time numbers for a long PDF.                                                                                               | worker pipeline                                                   |
+| 8   | **No ANN index on `embedding`**    | `<=>` is an exact sequential scan. Fine at this scale, linear as the corpus grows — needs `hnsw` / `ivfflat`.                                                                                            | `document_chunk.embedding`                                        |
+| 9   | **Sidebar search not wired**       | The input renders but filters nothing.                                                                                                                                                                   | `apps/web/components/app-sidebar.tsx`                             |
+
+### Verification
+
+| #   | Gap                                     | Notes                                                                                                                                                                                                            |
+| --- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 10  | **Bordered tables are the tested case** | Verified with a generated PDF whose grid is drawn with vector strokes. Whitespace-aligned tables are not detected (they fall back to flattened text); merged cells and wrapped rows can still produce odd cells. |
+| 11  | **No live prompt-injection run**        | System channel, untrusted delimiters and the "document text is data" rule are in place, but no PDF containing an actual injected instruction has been pushed through the pipeline end to end.                    |
+
+### Product
+
+| #   | Gap                     | Notes                                                                   |
+| --- | ----------------------- | ----------------------------------------------------------------------- |
+| 12  | **OAuth end-to-end**    | Providers configured; requires real keys; never exercised.              |
+| 13  | **Accessibility audit** | Never run. Pills are `<button>` with `aria-expanded`, so not from zero. |
+| 14  | **No OCR**              | Scanned PDFs fail as `PDF_PARSE_FAILED` rather than indexing garbage.   |
+
+### Submission artefacts
+
+| #   | Gap                 |
+| --- | ------------------- |
+| 15  | **Demo video** (D5) |
+| 16  | **Deployed URL**    |
