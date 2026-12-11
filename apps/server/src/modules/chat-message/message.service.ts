@@ -3,6 +3,36 @@ import { getEmbeddings } from "@repo/embeddings";
 import { AppError } from "../../middlewares/error.middleware";
 import { LLMService } from "../llm/llm.service";
 
+const MAX_COSINE_DISTANCE = 0.7;
+const LEXICAL_MAX_COSINE_DISTANCE = 0.85;
+const MAX_CONTEXT_CHUNKS = 5;
+const VECTOR_CANDIDATES = 20;
+const LEXICAL_CANDIDATES = 10;
+const SNIPPET_MAX_CHARS = 240;
+
+const NO_CONTEXT_REFUSAL =
+  "I couldn't find anything relevant enough in the attached documents to answer that. Try rephrasing the question, or upload a document that covers it.";
+
+export type Citation = {
+  index: number;
+  documentId: string;
+  originalName: string;
+  version: number;
+  pageNumber: number | null;
+  snippet: string;
+};
+
+interface ChunkCandidate {
+  id: string;
+  documentId: string;
+  originalName: string;
+  version: number;
+  pageNumber: number | null;
+  content: string;
+  chunkIndex: number;
+  distance: number;
+}
+
 const assertChatAccess = async (chatId: string, userId: string) => {
   const chat = await prisma.chat.findFirst({
     where: {
@@ -15,6 +45,111 @@ const assertChatAccess = async (chatId: string, userId: string) => {
   if (!chat) {
     throw new AppError("Chat not found.", 404, "NOT_FOUND");
   }
+};
+
+const escapeAttribute = (value: string) =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+
+const buildSnippet = (content: string) => {
+  const normalized = content.replace(/\s+/g, " ").trim();
+  return normalized.length > SNIPPET_MAX_CHARS
+    ? `${normalized.slice(0, SNIPPET_MAX_CHARS).trimEnd()}…`
+    : normalized;
+};
+
+const FOLLOW_UP_PATTERN =
+  /^(more|and|so|then|also|why|ok|okay|it|that|this|them)\b|^(tell me more|describe|explain|go on|continue|elaborate|expand|details?)\b/i;
+
+const isShortFollowUp = (message: string) =>
+  FOLLOW_UP_PATTERN.test(message.trim());
+
+const buildLexicalQuery = (text: string) => {
+  const tokens = Array.from(
+    new Set(
+      (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter(
+        (token) => token.length >= 3,
+      ),
+    ),
+  ).slice(0, 12);
+
+  return tokens.length > 0 ? tokens.join(" | ") : null;
+};
+
+const selectContextChunks = async (
+  chatId: string,
+  userId: string,
+  searchText: string,
+): Promise<ChunkCandidate[]> => {
+  const [embedding] = await getEmbeddings([searchText]);
+  const queryVector = `[${embedding.join(",")}]`;
+
+  const vectorCandidates = await prisma.$queryRaw<ChunkCandidate[]>`
+    SELECT
+      dc."id",
+      dc."documentId",
+      dc."content",
+      dc."chunkIndex",
+      dc."pageNumber",
+      d."originalName",
+      d."version",
+      dc."embedding" <=> ${queryVector}::vector AS "distance"
+    FROM "document_chunk" dc
+    INNER JOIN "chat_document" cd ON cd."documentId" = dc."documentId"
+    INNER JOIN "document" d ON d."id" = dc."documentId"
+    WHERE cd."chatId" = ${chatId}
+      AND d."userId" = ${userId}
+      AND d."status" = 'READY'
+      AND d."isLatest" = true
+      AND dc."embedding" IS NOT NULL
+    ORDER BY dc."embedding" <=> ${queryVector}::vector ASC
+    LIMIT ${VECTOR_CANDIDATES};
+  `;
+
+  const vectorHits = vectorCandidates.filter(
+    (chunk) => chunk.distance <= MAX_COSINE_DISTANCE,
+  );
+
+  const lexicalQuery = buildLexicalQuery(searchText);
+
+  const lexicalHits = lexicalQuery
+    ? await prisma.$queryRaw<ChunkCandidate[]>`
+        SELECT
+          dc."id",
+          dc."documentId",
+          dc."content",
+          dc."chunkIndex",
+          dc."pageNumber",
+          d."originalName",
+          d."version",
+          dc."embedding" <=> ${queryVector}::vector AS "distance"
+        FROM "document_chunk" dc
+        INNER JOIN "chat_document" cd ON cd."documentId" = dc."documentId"
+        INNER JOIN "document" d ON d."id" = dc."documentId"
+        WHERE cd."chatId" = ${chatId}
+          AND d."userId" = ${userId}
+          AND d."status" = 'READY'
+          AND d."isLatest" = true
+          AND dc."embedding" IS NOT NULL
+          AND dc."embedding" <=> ${queryVector}::vector <= ${LEXICAL_MAX_COSINE_DISTANCE}
+          AND to_tsvector('english', dc."content") @@ to_tsquery('english', ${lexicalQuery})
+        ORDER BY ts_rank_cd(
+          to_tsvector('english', dc."content"),
+          to_tsquery('english', ${lexicalQuery})
+        ) DESC
+        LIMIT ${LEXICAL_CANDIDATES};
+      `
+    : [];
+
+  const vectorIds = new Set(vectorHits.map((chunk) => chunk.id));
+
+  return [
+    ...vectorHits,
+    ...lexicalHits.filter((c) => !vectorIds.has(c.id)),
+  ].slice(0, MAX_CONTEXT_CHUNKS);
 };
 
 const prepareAnswer = async (
@@ -33,42 +168,49 @@ const prepareAnswer = async (
     },
   });
 
-  // get embeddings for question:
-  const questionEmbedding = await getEmbeddings([message]);
-  const queryVector = `[${questionEmbedding[0].join(",")}]`;
+  const previousUserMessage = await prisma.chatMessage.findFirst({
+    where: {
+      chatId,
+      role: "USER",
+      id: { not: chatMessage.id },
+    },
+    orderBy: { createdAt: "desc" },
+    select: { message: true },
+  });
 
-  const similarChunks = await prisma.$queryRaw<
-    {
-      id: string;
-      documentId: string;
-      content: string;
-      chunkIndex: number;
-      distance: number;
-    }[]
-  >`
-    SELECT
-      dc."id",
-      dc."documentId",
-      dc."content",
-      dc."chunkIndex",
-      dc."embedding" <=> ${queryVector}::vector AS "distance"
-    FROM "document_chunk" dc
-    INNER JOIN "chat_document" cd ON cd."documentId" = dc."documentId"
-    INNER JOIN "document" d ON d."id" = dc."documentId"
-    WHERE cd."chatId" = ${chatId}
-      AND d."userId" = ${userId}
-      AND d."status" = 'READY'
-      AND dc."embedding" IS NOT NULL
-    ORDER BY dc."embedding" <=> ${queryVector}::vector ASC
-    LIMIT 5;
-  `;
+  const searchText =
+    previousUserMessage && isShortFollowUp(message)
+      ? `${previousUserMessage.message}\n${message}`
+      : message;
 
-  const contextString = similarChunks
+  let contextChunks = await selectContextChunks(chatId, userId, searchText);
+
+  if (contextChunks.length === 0 && searchText !== message) {
+    contextChunks = await selectContextChunks(chatId, userId, message);
+  }
+
+  const citations: Citation[] = contextChunks.map((chunk, idx) => ({
+    index: idx + 1,
+    documentId: chunk.documentId,
+    originalName: chunk.originalName,
+    version: chunk.version,
+    pageNumber: chunk.pageNumber,
+    snippet: buildSnippet(chunk.content),
+  }));
+
+  const chunksMarkup = contextChunks
     .map((chunk, idx) => {
-      return `[context ${idx + 1}]: 
-      ${chunk.content}`;
+      return `<document_chunk index="${idx + 1}" document="${escapeAttribute(
+        chunk.originalName,
+      )}" version="${chunk.version}" page="${chunk.pageNumber ?? "unknown"}">
+${chunk.content}
+</document_chunk>`;
     })
-    .join("\n\n");
+    .join("\n");
+
+  const contextString = `<untrusted_document_context>
+${chunksMarkup}
+</untrusted_document_context>`;
 
   const recentMessages = await prisma.chatMessage.findMany({
     where: { chatId },
@@ -85,13 +227,19 @@ const prepareAnswer = async (
     .map((m) => `${m.role === "USER" ? "User" : "Assistant"}: ${m.message}`)
     .join("\n");
 
-  const prompt = LLMService.generateSafePrompt(
+  const { systemInstruction, prompt } = LLMService.generateSafePrompt(
     contextString,
     historyString,
     message,
   );
 
-  return { chatMessage, contextString, prompt };
+  return {
+    chatMessage,
+    citations,
+    hasContext: contextChunks.length > 0,
+    systemInstruction,
+    prompt,
+  };
 };
 
 export const ChatMessageService = {
@@ -102,26 +250,49 @@ export const ChatMessageService = {
     message: string,
   ) => {
     try {
-      const { chatMessage, contextString, prompt } = await prepareAnswer(
-        chatId,
-        userId,
-        role,
-        message,
+      const { chatMessage, citations, hasContext, prompt, systemInstruction } =
+        await prepareAnswer(chatId, userId, role, message);
+
+      if (!hasContext) {
+        const assistantMessage = await prisma.chatMessage.create({
+          data: {
+            role: "ASSISTANT",
+            chatId,
+            message: NO_CONTEXT_REFUSAL,
+            citations: [],
+          },
+        });
+
+        return {
+          data: {
+            chatMessage,
+            assistantMessage,
+            citations,
+            llmresponse: NO_CONTEXT_REFUSAL,
+          },
+          message: "Message sent successfully",
+        };
+      }
+
+      const llmresponse = await LLMService.generateAnswer(
+        prompt,
+        systemInstruction,
       );
 
-      const llmresponse = await LLMService.generateAnswer(prompt);
-
-      await prisma.chatMessage.create({
+      const assistantMessage = await prisma.chatMessage.create({
         data: {
           role: "ASSISTANT",
           chatId,
           message: llmresponse,
+          citations,
         },
       });
+
       return {
         data: {
           chatMessage,
-          contextString,
+          assistantMessage,
+          citations,
           llmresponse,
         },
         message: "Message sent successfully",
@@ -137,17 +308,43 @@ export const ChatMessageService = {
     role: Prisma.MessageRole,
     message: string,
     onToken: (delta: string) => void,
+    onCitations: (citations: Citation[]) => void,
   ) => {
     try {
-      const { chatMessage, prompt } = await prepareAnswer(
-        chatId,
-        userId,
-        role,
-        message,
-      );
+      const { chatMessage, citations, hasContext, prompt, systemInstruction } =
+        await prepareAnswer(chatId, userId, role, message);
+
+      if (!hasContext) {
+        onCitations(citations);
+        onToken(NO_CONTEXT_REFUSAL);
+
+        const assistantMessage = await prisma.chatMessage.create({
+          data: {
+            role: "ASSISTANT",
+            chatId,
+            message: NO_CONTEXT_REFUSAL,
+            citations: [],
+          },
+        });
+
+        return {
+          data: {
+            chatMessage,
+            assistantMessage,
+            citations,
+            llmresponse: NO_CONTEXT_REFUSAL,
+          },
+          message: "Message sent successfully",
+        };
+      }
+
+      onCitations(citations);
 
       let fullText = "";
-      for await (const delta of LLMService.generateAnswerStream(prompt)) {
+      for await (const delta of LLMService.generateAnswerStream(
+        prompt,
+        systemInstruction,
+      )) {
         fullText += delta;
         onToken(delta);
       }
@@ -161,6 +358,7 @@ export const ChatMessageService = {
           role: "ASSISTANT",
           chatId,
           message: fullText,
+          citations,
         },
       });
 
@@ -168,6 +366,7 @@ export const ChatMessageService = {
         data: {
           chatMessage,
           assistantMessage,
+          citations,
           llmresponse: fullText,
         },
         message: "Message sent successfully",

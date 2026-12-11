@@ -66,6 +66,7 @@ export const ChatMessageController = {
         "USER",
         body.message,
         (delta) => send("token", { text: delta }),
+        (citations) => send("citations", { citations }),
       );
 
       send("done", { status: 201, data, message, error: null });
