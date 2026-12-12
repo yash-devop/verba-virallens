@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { Button } from "@repo/ui";
 import { VerbaLogo } from "@/components/logos/verba-long";
 import { cn } from "@/lib/cn";
+import { Button } from "@repo/ui";
 
 const LINKS = [{ href: "#faq", label: "FAQ" }];
 
@@ -32,18 +32,6 @@ export function LandingNav() {
         <Link href="/" className="shrink-0" aria-label="Verba home">
           <VerbaLogo className="h-[22px] w-auto" />
         </Link>
-
-        <nav className="hidden items-center gap-7 md:flex">
-          {LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="text-sm text-foreground-lighter transition-colors duration-[var(--duration-fast)] ease-[var(--ease-out-ui)] hover:text-foreground"
-            >
-              {link.label}
-            </a>
-          ))}
-        </nav>
 
         <div className="flex shrink-0 items-center gap-2">
           <Button
