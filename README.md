@@ -304,24 +304,18 @@ live against the real server, real embeddings, and real Gemini:
 
 Tracked with reasons in [`FEATURES.md`](FEATURES.md) §16. Summary:
 
-| Gap                       | Note                                                  |
-| ------------------------- | ----------------------------------------------------- |
-| Automated tests           | Zero test files; verification above was manual        |
-| Upload size / page limits | Multer has a MIME filter only                         |
-| Rate limiting             | No limiter on upload or chat endpoints                |
-| Log noise                 | Multer logs the file object; worker logs every vector |
-| Sidebar search            | Rendered, not wired                                   |
-| Observability             | `console.log` only                                    |
-| Accessibility audit       | Never run                                             |
-| Demo video, deployed URL  | Local one-command run only                            |
+| Gap                                    | Note                                                  |
+| -------------------------------------- | ----------------------------------------------------- |
+| Automated tests                        | Zero test files; verification above was manual        |
+| Upload size / page limits              | Multer has a MIME filter only                         |
+| Rate limiting                          | No limiter on upload or chat endpoints                |
+| Log noise                              | Multer logs the file object; worker logs every vector |
+| Sidebar search                         | Rendered, not wired                                   |
+| Observability                          | `console.log` only                                    |
+| Accessibility audit                    | Never run                                             |
+| Demo video, deployed URL               | Local one-command run only                            |
+| OCR                                    | for scanned pdf                                       |
+| Shared multi users - rbac              | -                                                     |
+| Multi format ingestion like docs , csv | -                                                     |
 
 ---
-
-## Documentation
-
-| File                                   | What it covers                                         |
-| -------------------------------------- | ------------------------------------------------------ |
-| [`requirements.md`](requirements.md)   | Requirement spec: goals, FRs/NFRs, acceptance criteria |
-| [`FEATURES.md`](FEATURES.md)           | As-built feature reference, pipeline, data model       |
-| [`docs/AI-USAGE.md`](docs/AI-USAGE.md) | AI setup, main prompts, and where the AI was wrong     |
-| [`AGENTS.md`](AGENTS.md)               | The always-on instruction file used while building     |
