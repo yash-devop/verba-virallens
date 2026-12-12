@@ -277,6 +277,7 @@ Nothing is uploaded or linked until the first message is sent.
 
 - optimistic user bubble + empty assistant placeholder are inserted immediately
 - a `citations` SSE event arrives **before** the first token, so source pills render while the answer is still typing
+- the stream opens with `start` (carrying a `retry` hint) and closes with exactly one of `done` (final saved messages) or `error` (message to show)
 - on the first user message the server generates a 2–6 word title from the question and streams a `title` SSE event; the header and sidebar update in place (manual renames are left untouched, and a truncated question is used if Gemini fails)
 - answer tokens append into the assistant bubble as they stream (SSE)
 - on success the placeholder is swapped for the real saved message (with its persisted citations)
@@ -300,13 +301,14 @@ Nothing is uploaded or linked until the first message is sent.
 - Toasts support title, description, an action button (e.g. **Retry**), a cancel button (e.g. **Dismiss**), duration, and a close ✕.
 - Axios interceptor surfaces API failures as error toasts.
 - API error envelope is consistent: `{ status, error: { code, message }, meta }`; success is `{ status, data, message, error: null }`.
+- Zod validation failures, Prisma constraint/validation errors, and thrown `AppError`s are all normalized by `errorMiddleware` into that envelope (each with its own status and code).
 - Document failures carry an `errorCode` (`INVALID_JOB_DATA`, `DOCUMENT_NOT_FOUND`, `S3_DOWNLOAD_FAILED`, `PDF_PARSE_FAILED`, `EMBEDDING_FAILED`, `CHUNKING_FAILED`, `SOMETHING_WENT_WRONG`) and a human-readable message shown in the documents popover.
 
 ---
 
 ## 10. Backend capabilities (API surface)
 
-All under `/api/v1`, all `authMiddleware`-protected unless noted.
+All under `/api/v1`, all `authMiddleware`-protected unless noted. Chat-scoped routes also run `requireChatAccess`, which checks ownership through `ChatRepository` before the controller. Handlers are layered `route → controller → service → repository` (see `AGENTS.md`), so every route/controller stays thin and all SQL lives in a repository.
 
 | Method | Path                                            | Purpose                                       |
 | ------ | ----------------------------------------------- | --------------------------------------------- |
@@ -362,7 +364,7 @@ Two ordering guarantees fall out of that: chunks exist before `READY`, so retrie
 
 ## 12. Retrieval & answer generation (RAG)
 
-All constants live at the top of `apps/server/src/modules/chat-message/message.service.ts`.
+The flow lives in `message.service.ts`, the cosine query in `message.repository.ts`, and the context/citation builders in `lib/prompt.ts`; retrieval constants stay at the top of the service.
 
 **Scoping:** chunks are joined through `chat_document` → `document` and filtered to `cd."chatId"`, `d."userId"`, `d."status" = 'READY'`, `d."isLatest" = true`. Tenant isolation is the `userId` predicate in the SQL, not just a chat lookup.
 
@@ -399,7 +401,7 @@ Conversation history is the last 10 messages (excluding the just-saved user mess
 - **ChatDocument** — composite PK `[chatId, documentId]`, cascade deletes both ways.
 - **DocumentChunk** — `documentId`, `content`, `chunkIndex`, `pageNumber` (nullable), `embedding` (`Unsupported("vector")`, 384 dims), timestamps.
 
-Deleting a document cascades its chunks and chat links; deleting a user cascades documents and chats.
+Deleting a document cascades its chunks and chat links; deleting a chat cascades its messages and chat links; deleting a user cascades documents and chats.
 
 Chunks created before page numbers were stored have `pageNumber = null`, so their pills omit `· p. N` until the file is re-uploaded. Older document versions stay visible in the library (with a version badge) but are never retrieved.
 
@@ -419,7 +421,7 @@ Chunks created before page numbers were stored have `pageNumber = null`, so thei
 
 ## 15. What exists vs. what doesn't
 
-**Working end to end:** auth + verification, chat CRUD (create/list/rename/delete), **auto-titled chats from the first question**, PDF upload, async ingestion with retries and visible status, per-page text **and table** chunking, chunked embeddings in pgvector, **document versioning with latest-version-only retrieval**, **vector retrieval with a relevance floor**, **grounded answers with inline citations and source pills**, **deterministic refusal before the LLM call**, **prompt-injection defenses**, **tenant isolation on every message/document path**, Markdown rendering, document library with attach/detach/download/hard delete, status banners, version badges, optimistic + streaming chat UX, one-command local run.
+**Working end to end:** auth + verification, chat CRUD (create/list/rename/delete), **auto-titled chats from the first question**, **greeting-only small talk that never becomes a general assistant**, PDF upload, async ingestion with retries and visible status, per-page text **and table** chunking, chunked embeddings in pgvector, **document versioning with latest-version-only retrieval**, **vector retrieval with a relevance floor**, **grounded answers with inline citations and source pills**, **deterministic refusal before the LLM call**, **prompt-injection defenses**, **tenant isolation on every message/document path**, Markdown rendering, document library with attach/detach/download/hard delete, status banners, version badges, optimistic + streaming chat UX, one-command local run.
 
 **Verified live** (real server, real embeddings, real Gemini): no-context refusal; version + page + snippet correctness; a follow-up answered from previous-question context; table values answered from a bordered-table PDF; citations persisted and returned by `GET /messages`.
 
@@ -440,16 +442,16 @@ Nothing here is hidden behind a ✅ elsewhere in this document.
 
 ### Engineering
 
-| #   | Gap                                | Why it matters                                                                                                                                                | Where                                             |
-| --- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| 1   | **Automated tests — zero files**   | `pnpm test` does nothing. The brief asks for retrieval / grounding / security coverage; what exists is live verification scripts run by hand, not repo tests. | nothing to point at — that is the problem         |
-| 2   | **No upload size / page limit**    | Multer runs the whole file into memory, then the worker parses, chunks and embeds it in memory. A very large PDF is an OOM, not an error message.             | `apps/server/src/lib/multer/index.ts`             |
-| 3   | **No rate limiting**               | Upload and chat endpoints are unbounded; a script can burn Gemini quota or fill the bucket. Auth has no throttling either.                                    | no limiter mounted                                |
-| 4   | **Log noise**                      | Multer's `console.log("file", file)` prints the entire file object; the worker's `console.log("values", values)` prints every 384-dim vector on every job.    | `lib/multer/index.ts`, `apps/worker/src/index.ts` |
-| 5   | **Observability is `console.log`** | No structured logs, no job metrics, no record of which retrieval arm produced a chunk.                                                                        | server + worker                                   |
-| 6   | **Performance unmeasured**         | No page cap; whole PDF in RAM; all vectors in a single `INSERT`. No ingestion-time numbers for a long PDF.                                                    | worker pipeline                                   |
-| 7   | **No ANN index on `embedding`**    | `<=>` is an exact sequential scan. Fine at this scale, linear as the corpus grows — needs `hnsw` / `ivfflat`.                                                 | `document_chunk.embedding`                        |
-| 8   | **Sidebar search not wired**       | The input renders but filters nothing.                                                                                                                        | `apps/web/components/app-sidebar.tsx`             |
+| #   | Gap                                | Why it matters                                                                                                                                               | Where                                             |
+| --- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| 1   | **Automated tests — zero files**   | There is no test script. The brief asks for retrieval / grounding / security coverage; what exists is live verification scripts run by hand, not repo tests. | nothing to point at — that is the problem         |
+| 2   | **No upload size / page limit**    | Multer runs the whole file into memory, then the worker parses, chunks and embeds it in memory. A very large PDF is an OOM, not an error message.            | `apps/server/src/lib/multer/index.ts`             |
+| 3   | **No rate limiting**               | Upload and chat endpoints are unbounded; a script can burn Gemini quota or fill the bucket. Auth has no throttling either.                                   | no limiter mounted                                |
+| 4   | **Log noise**                      | Multer's `console.log("file", file)` prints the entire file object; the worker's `console.log("values", values)` prints every 384-dim vector on every job.   | `lib/multer/index.ts`, `apps/worker/src/index.ts` |
+| 5   | **Observability is `console.log`** | No structured logs, no job metrics, no record of retrieval scores or where time was spent.                                                                   | server + worker                                   |
+| 6   | **Performance unmeasured**         | No page cap; whole PDF in RAM; all vectors in a single `INSERT`. No ingestion-time numbers for a long PDF.                                                   | worker pipeline                                   |
+| 7   | **No ANN index on `embedding`**    | `<=>` is an exact sequential scan. Fine at this scale, linear as the corpus grows — needs `hnsw` / `ivfflat`.                                                | `document_chunk.embedding`                        |
+| 8   | **Sidebar search not wired**       | The input renders but filters nothing.                                                                                                                       | `apps/web/components/app-sidebar.tsx`             |
 
 ### Verification
 
