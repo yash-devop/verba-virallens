@@ -8,10 +8,7 @@ export const ChatMessageController = {
     const { chatId } = req.params as {
       chatId: string;
     };
-    const { data, message } = await ChatMessageService.getMessages(
-      chatId,
-      req.user.id,
-    );
+    const { data, message } = await ChatMessageService.getMessages(chatId);
     return res.status(200).json({
       status: 200,
       data,

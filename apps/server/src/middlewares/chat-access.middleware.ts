@@ -1,5 +1,5 @@
-import { prisma } from "@repo/db";
 import { NextFunction, Request, Response } from "express";
+import { ChatRepository } from "../modules/chat/chat.repository";
 
 export const requireChatAccess = async (
   req: Request,
@@ -17,13 +17,7 @@ export const requireChatAccess = async (
 
   const { chatId } = req.params as { chatId: string };
 
-  const chat = await prisma.chat.findFirst({
-    where: {
-      id: chatId,
-      userId,
-    },
-    select: { id: true },
-  });
+  const chat = await ChatRepository.findChatById(chatId, userId);
 
   if (!chat) {
     return res.status(404).json({

@@ -1,9 +1,10 @@
 import { User } from "better-auth";
 import { randomUUID } from "crypto";
 import { DocumentQueue } from "../../lib/bullmq/document-queue";
-import { prisma, Prisma } from "@repo/db";
+import { Prisma } from "@repo/db";
 import { deleteFileFromS3, getPresignedUrl, uploadToS3 } from "@repo/utils";
 import { AppError } from "../../middlewares/error.middleware";
+import { DocumentRepository } from "./document.repository";
 
 export const DocumentService = {
   uploadDocuments: async (
@@ -13,19 +14,13 @@ export const DocumentService = {
   ) => {
     const userId = user.id;
 
-    const chat = await prisma.chat.findFirst({
-      where: {
-        id: chatId,
-        userId,
-      },
-      select: { id: true },
-    });
+    const chat = await DocumentRepository.findChatForUser(chatId, userId);
 
     if (!chat) {
       throw new AppError("Chat not found.", 404, "NOT_FOUND");
     }
 
-    const res: {
+    const uploaded: {
       id: string;
       originalName: string;
       status: Prisma.DOCUMENT_STATUS;
@@ -37,37 +32,21 @@ export const DocumentService = {
       const storageKey = `users/${userId}/${documentId}.pdf`;
 
       try {
-        const latest = await prisma.document.findFirst({
-          where: {
-            userId,
-            originalName: file.originalname,
-          },
-          orderBy: {
-            version: "desc",
-          },
-          select: {
-            version: true,
-          },
-        });
-
+        const latest = await DocumentRepository.findLatestVersion(
+          userId,
+          file.originalname,
+        );
         const version = (latest?.version ?? 0) + 1;
 
-        const document = await prisma.document.create({
-          data: {
-            id: documentId,
-            userId,
-            originalName: file.originalname,
-            storageKey,
-            mimeType: file.mimetype,
-            size: file.size,
-            version,
-            isLatest: false,
-            chats: {
-              create: {
-                chatId,
-              },
-            },
-          },
+        const document = await DocumentRepository.createDocument({
+          id: documentId,
+          userId,
+          chatId,
+          originalName: file.originalname,
+          storageKey,
+          mimeType: file.mimetype,
+          size: file.size,
+          version,
         });
 
         await uploadToS3({
@@ -80,7 +59,7 @@ export const DocumentService = {
           documentId,
         });
 
-        res.push({
+        uploaded.push({
           id: documentId,
           originalName: file.originalname,
           status: document.status as Prisma.DOCUMENT_STATUS,
@@ -88,33 +67,20 @@ export const DocumentService = {
         });
       } catch (error) {
         console.log("error", error);
-        await prisma.document.updateMany({
-          where: {
-            id: documentId,
-          },
-          data: {
-            status: "FAILED",
-          },
-        });
+        await DocumentRepository.markFailed(documentId);
 
         throw new AppError("Document upload failed", 400, "FAILED");
       }
     }
 
-    return { data: res, message: "Documents uploaded successfully" };
+    return { data: uploaded, message: "Documents uploaded successfully" };
   },
   getDocuments: async (chatId: string, userId: string) => {
     try {
-      const documents = await prisma.document.findMany({
-        where: {
-          userId,
-          chats: {
-            some: {
-              chatId,
-            },
-          },
-        },
-      });
+      const documents = await DocumentRepository.findDocumentsInChat(
+        chatId,
+        userId,
+      );
 
       return { data: documents, message: "Documents fetched successfully" };
     } catch (error) {
@@ -124,14 +90,7 @@ export const DocumentService = {
   },
   getAllDocuments: async (userId: string) => {
     try {
-      const documents = await prisma.document.findMany({
-        where: {
-          userId,
-        },
-        orderBy: {
-          createdAt: "desc",
-        },
-      });
+      const documents = await DocumentRepository.findDocumentsByUser(userId);
 
       return { data: documents, message: "Documents fetched successfully" };
     } catch (error) {
@@ -145,20 +104,11 @@ export const DocumentService = {
     userId: string,
   ) => {
     try {
-      const [chat, document] = await Promise.all([
-        prisma.chat.findFirst({
-          where: {
-            id: chatId,
-            userId,
-          },
-        }),
-        prisma.document.findFirst({
-          where: {
-            id: documentId,
-            userId,
-          },
-        }),
-      ]);
+      const [chat, document] = await DocumentRepository.findChatAndDocument(
+        chatId,
+        documentId,
+        userId,
+      );
 
       if (!chat) {
         throw new AppError("Chat not found.", 404, "NOT_FOUND");
@@ -168,19 +118,7 @@ export const DocumentService = {
         throw new AppError("Document not found.", 404, "NOT_FOUND");
       }
 
-      await prisma.chatDocument.upsert({
-        where: {
-          chatId_documentId: {
-            chatId,
-            documentId,
-          },
-        },
-        update: {},
-        create: {
-          chatId,
-          documentId,
-        },
-      });
+      await DocumentRepository.attachDocument(chatId, documentId);
 
       return { data: document, message: "Document attached successfully" };
     } catch (error) {
@@ -190,17 +128,11 @@ export const DocumentService = {
   },
   getDocument: async (chatId: string, documentId: string, userId: string) => {
     try {
-      const document = await prisma.document.findUnique({
-        where: {
-          id: documentId,
-          userId,
-          chats: {
-            some: {
-              chatId,
-            },
-          },
-        },
-      });
+      const document = await DocumentRepository.findDocumentInChat(
+        chatId,
+        documentId,
+        userId,
+      );
 
       if (!document || !document.id) {
         throw new AppError("No document found.", 404, "NOT_FOUND");
@@ -218,20 +150,11 @@ export const DocumentService = {
     userId: string,
   ) => {
     try {
-      const [chat, document] = await Promise.all([
-        prisma.chat.findFirst({
-          where: {
-            id: chatId,
-            userId,
-          },
-        }),
-        prisma.document.findFirst({
-          where: {
-            id: documentId,
-            userId,
-          },
-        }),
-      ]);
+      const [chat, document] = await DocumentRepository.findChatAndDocument(
+        chatId,
+        documentId,
+        userId,
+      );
 
       if (!chat) {
         throw new AppError("Chat not found.", 404, "NOT_FOUND");
@@ -241,14 +164,7 @@ export const DocumentService = {
         throw new AppError("Document not found.", 404, "NOT_FOUND");
       }
 
-      await prisma.chatDocument.delete({
-        where: {
-          chatId_documentId: {
-            chatId,
-            documentId,
-          },
-        },
-      });
+      await DocumentRepository.detachDocument(chatId, documentId);
 
       return {
         data: { id: documentId },
@@ -265,17 +181,11 @@ export const DocumentService = {
     userId: string,
   ) => {
     try {
-      const document = await prisma.document.findFirst({
-        where: {
-          id: documentId,
-          userId,
-          chats: {
-            some: {
-              chatId,
-            },
-          },
-        },
-      });
+      const document = await DocumentRepository.findDocumentInChat(
+        chatId,
+        documentId,
+        userId,
+      );
 
       if (!document) {
         throw new AppError("Document not found.", 404, "NOT_FOUND");
@@ -283,13 +193,12 @@ export const DocumentService = {
 
       await deleteFileFromS3(document.storageKey);
 
-      await prisma.document.delete({
-        where: {
-          id: documentId,
-        },
-      });
+      await DocumentRepository.deleteDocument(documentId);
 
-      return { data: { id: documentId }, message: "Document deleted successfully" };
+      return {
+        data: { id: documentId },
+        message: "Document deleted successfully",
+      };
     } catch (error) {
       if (error instanceof AppError) throw error;
       throw new AppError("Deleting Document failed", 400, "FAILED");
@@ -301,17 +210,11 @@ export const DocumentService = {
     userId: string,
   ) => {
     try {
-      const document = await prisma.document.findFirst({
-        where: {
-          id: documentId,
-          userId,
-          chats: {
-            some: {
-              chatId,
-            },
-          },
-        },
-      });
+      const document = await DocumentRepository.findDocumentInChat(
+        chatId,
+        documentId,
+        userId,
+      );
 
       if (!document) {
         throw new AppError("Document not found.", 404, "NOT_FOUND");
