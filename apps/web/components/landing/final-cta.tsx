@@ -1,5 +1,3 @@
-"use client";
-
 import Link from "next/link";
 
 import { Button, Container } from "@repo/ui";
@@ -9,9 +7,9 @@ import { TryAsking } from "./try-asking";
 
 export function FinalCta() {
   return (
-    <section className="flex min-h-[calc(100svh-4rem)] items-center border-b border-border-lighter py-16 sm:py-20 lg:py-24">
-      <Container size="lg">
-        <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
+    <section className="relative flex min-h-[calc(100svh-4rem)] items-center overflow-hidden border-b border-border-lighter py-10 sm:py-16 lg:py-20">
+      <Container size="lg" className="relative">
+        <div className="grid items-center gap-12 lg:grid-cols-[1fr_1.1fr] lg:gap-16">
           <div>
             <Reveal>
               <h1 className="text-4xl font-semibold tracking-[-0.03em] text-balance sm:text-5xl md:text-6xl">
