@@ -2,7 +2,7 @@ import { Prisma, prisma } from "@repo/db";
 import { getEmbeddings } from "@repo/embeddings";
 import { AppError } from "../../middlewares/error.middleware";
 import { ChatService } from "../chat/chat.service";
-import { LLMService } from "../llm/llm.service";
+import { LLMService, SMALL_TALK_SYSTEM_INSTRUCTION } from "../llm/llm.service";
 
 const MAX_COSINE_DISTANCE = 0.7;
 const LEXICAL_MAX_COSINE_DISTANCE = 0.85;
@@ -67,6 +67,32 @@ const FOLLOW_UP_PATTERN =
 
 const isShortFollowUp = (message: string) =>
   FOLLOW_UP_PATTERN.test(message.trim());
+
+const SMALL_TALK_PATTERNS = [
+  /^(hi+|hey+|hello+|yo|sup)( there)?( how are (you|u|ya)( doing)?( today| tonight)?)?$/,
+  /^good (morning|afternoon|evening|night)( how are (you|u|ya))?$/,
+  /^(how are (you|u|ya)|how's it going|how is it going|how are things|how have you been|what's up|whats up|how do you do)( doing)?( today| tonight)?$/,
+  /^(nice|pleased|good) to (meet|see) you$/,
+  /^(thanks|thank you|thx|ty|cheers)( a lot| so much| very much)?$/,
+  /^(bye|goodbye|good bye|see you|see ya|take care|later)$/,
+  /^(who are you|what are you|what can you do|what do you do)$/,
+  /^(ok|okay|cool|great|nice|got it|sounds good|perfect)$/,
+];
+
+const MAX_SMALL_TALK_LENGTH = 120;
+
+const isSmallTalk = (message: string) => {
+  const normalized = message
+    .toLowerCase()
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, " ")
+    .replace(/[!.?,;:~…]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!normalized || normalized.length > MAX_SMALL_TALK_LENGTH) return false;
+
+  return SMALL_TALK_PATTERNS.some((pattern) => pattern.test(normalized));
+};
 
 const buildLexicalQuery = (text: string) => {
   const tokens = Array.from(
@@ -169,6 +195,17 @@ const prepareAnswer = async (
     },
   });
 
+  if (isSmallTalk(message)) {
+    return {
+      chatMessage,
+      citations: [] as Citation[],
+      hasContext: false,
+      isSmallTalk: true,
+      systemInstruction: SMALL_TALK_SYSTEM_INSTRUCTION,
+      prompt: message,
+    };
+  }
+
   const previousUserMessage = await prisma.chatMessage.findFirst({
     where: {
       chatId,
@@ -238,7 +275,7 @@ ${chunksMarkup}
     chatMessage,
     citations,
     hasContext: contextChunks.length > 0,
-    isFirstUserMessage: !previousUserMessage,
+    isSmallTalk: false,
     systemInstruction,
     prompt,
   };
@@ -256,15 +293,44 @@ export const ChatMessageService = {
         chatMessage,
         citations,
         hasContext,
-        isFirstUserMessage,
+        isSmallTalk,
         prompt,
         systemInstruction,
       } = await prepareAnswer(chatId, userId, role, message);
 
+      if (isSmallTalk) {
+        const reply = await LLMService.generateAnswer(
+          prompt,
+          systemInstruction,
+        );
+
+        const assistantMessage = await prisma.chatMessage.create({
+          data: {
+            role: "ASSISTANT",
+            chatId,
+            message: reply,
+            citations: [],
+          },
+        });
+
+        return {
+          data: {
+            chatMessage,
+            assistantMessage,
+            citations,
+            llmresponse: reply,
+            title: null,
+          },
+          message: "Message sent successfully",
+        };
+      }
+
       if (!hasContext) {
-        const title = isFirstUserMessage
-          ? await ChatService.autoGenerateTitle(chatId, userId, message)
-          : null;
+        const title = await ChatService.autoGenerateTitle(
+          chatId,
+          userId,
+          message,
+        );
 
         const assistantMessage = await prisma.chatMessage.create({
           data: {
@@ -301,9 +367,11 @@ export const ChatMessageService = {
         },
       });
 
-      const title = isFirstUserMessage
-        ? await ChatService.autoGenerateTitle(chatId, userId, message)
-        : null;
+      const title = await ChatService.autoGenerateTitle(
+        chatId,
+        userId,
+        message,
+      );
 
       return {
         data: {
@@ -334,12 +402,12 @@ export const ChatMessageService = {
         chatMessage,
         citations,
         hasContext,
-        isFirstUserMessage,
+        isSmallTalk,
         prompt,
         systemInstruction,
       } = await prepareAnswer(chatId, userId, role, message);
 
-      const titleTask = isFirstUserMessage
+      const titleTask = !isSmallTalk
         ? ChatService.autoGenerateTitle(chatId, userId, message)
             .then((title) => {
               if (title) onTitle(title);
@@ -347,6 +415,43 @@ export const ChatMessageService = {
             })
             .catch(() => null)
         : Promise.resolve<string | null>(null);
+
+      if (isSmallTalk) {
+        onCitations(citations);
+
+        let fullText = "";
+        for await (const delta of LLMService.generateAnswerStream(
+          prompt,
+          systemInstruction,
+        )) {
+          fullText += delta;
+          onToken(delta);
+        }
+
+        if (!fullText.trim()) {
+          throw new AppError("Gemini returned no answer.", 502, "FAILED");
+        }
+
+        const assistantMessage = await prisma.chatMessage.create({
+          data: {
+            role: "ASSISTANT",
+            chatId,
+            message: fullText,
+            citations: [],
+          },
+        });
+
+        return {
+          data: {
+            chatMessage,
+            assistantMessage,
+            citations,
+            llmresponse: fullText,
+            title: null,
+          },
+          message: "Message sent successfully",
+        };
+      }
 
       if (!hasContext) {
         onCitations(citations);

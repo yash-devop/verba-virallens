@@ -65,6 +65,7 @@ Core promise: **a wrong answer is worse than no answer.**
 - **FR-C6** Retrieved document text cannot override system instructions (prompt-injection resistance). ✅ implemented; verified at prompt level, not yet against a real malicious PDF (§8)
 - **FR-C7** Retrieval has a relevance floor / reranking so weak matches are not used. ✅
 - **FR-C8** Answers from superseded document versions are excluded. ✅
+- **FR-C9** Greetings and pleasantries get a short conversational reply (Gemini, scoped to small talk); they never become general-assistant answers. ✅ general-knowledge questions still hit the grounding refusal
 
 ### 3.4 Chat management & UX
 
@@ -134,6 +135,7 @@ hardening, tests, and the demo artefacts — all tracked in §8.**
 | Upload → S3 → queue → parse (text + tables) → chunk → embed → `READY` | Working                                     |
 | **Document versioning / stale-answer prevention**                     | Working                                     |
 | **Hybrid retrieval + relevance floor + refusal**                      | Working                                     |
+| **Small talk (greetings only, never general answers)**                | Working                                     |
 | **Inline citations + source pills (name · version · page · snippet)** | Working                                     |
 | **Prompt-injection resistance**                                       | Implemented, prompt-level verification only |
 | **Strict tenant isolation on chat/message/upload paths**              | Working                                     |
@@ -230,7 +232,12 @@ and what it cost.
 6. **Testing** — not built (§8). The intended scope was retrieval scoping
    (tenant isolation), grounding refusal, delete cleanup, and version selection,
    which is exactly what the live verification scripts exercised.
-7. **Not built on purpose** — OCR/scanned PDFs, DOCX/other formats, team
+7. **Small talk routing** — only an anchored whitelist of greetings,
+   pleasantries, and identity questions reaches Gemini without retrieval, with a
+   scoped instruction that forbids factual or advice answers. Everything else
+   still refuses when the documents do not cover it, so the assistant cannot be
+   used as a general chatbot.
+8. **Not built on purpose** — OCR/scanned PDFs, DOCX/other formats, team
    workspaces and sharing, fine-tuning, real-time collaboration, vector DB
    migration.
 

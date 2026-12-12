@@ -271,6 +271,7 @@ Nothing is uploaded or linked until the first message is sent.
 - **Assistant messages**: full width, rendered as Markdown (headings, bold, lists, ordered lists, blockquotes, inline code, fenced code blocks, links opening in a new tab, horizontal rules, tables with horizontal scroll, styled table headers/cells)
 - **Source pills** under each assistant message: one pill per citation, showing document name, version and page (`report.pdf · v2 · p. 3`); clicking toggles the retrieved snippet. The `[n]` markers in the answer are styled inline and map to those pills.
 - **Refusal answers** render as normal assistant text with no pills, because no chunks were used.
+- Pure greetings/pleasantries ("hii how are you?") are answered conversationally with a scoped prompt; mixed messages ("hi, what is 1+1?") are treated as questions and refuse.
 
 **Sending**
 
@@ -371,6 +372,8 @@ All constants live at the top of `apps/server/src/modules/chat-message/message.s
 2. **Lexical** — Postgres full-text: up to 12 unique tokens of ≥3 characters, OR-joined into `to_tsquery('english', …)`, ranked by `ts_rank_cd`, top **10**, and gated at distance ≤ **0.85** so a keyword hit on an unrelated chunk cannot sneak in.
 
 Hits are de-duplicated by chunk id and capped at **5** context chunks. The lexical arm exists because a 384-dim sentence embedding does not reliably encode exact identifiers (`MARIGOLD-42`, `BDG-1017`), which vectors alone get wrong.
+
+**Small talk.** Messages that match a strict, anchored list of greetings and pleasantries ("hii how are you?", "good morning", "thanks a lot", "bye", "who are you", "what can you do", "ok") are answered by Gemini with a separate system instruction that forbids factual, mathematical, advice, and NSFW replies. The pattern must consume the whole message, so "hello, what is 1+1?" or "how are taxes calculated" do not qualify and take the normal retrieval → refusal path. Small talk creates no chat title; the first substantive question still does.
 
 **Refusal.** If both arms return nothing, the server persists the refusal message and returns **before calling Gemini**, so "not in the documents" is deterministic rather than something the model might decide to override.
 
