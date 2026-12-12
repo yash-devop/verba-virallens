@@ -5,10 +5,8 @@ import { ChatService } from "../chat/chat.service";
 import { LLMService, SMALL_TALK_SYSTEM_INSTRUCTION } from "../llm/llm.service";
 
 const MAX_COSINE_DISTANCE = 0.7;
-const LEXICAL_MAX_COSINE_DISTANCE = 0.85;
 const MAX_CONTEXT_CHUNKS = 5;
 const VECTOR_CANDIDATES = 20;
-const LEXICAL_CANDIDATES = 10;
 const SNIPPET_MAX_CHARS = 240;
 
 const NO_CONTEXT_REFUSAL =
@@ -94,18 +92,6 @@ const isSmallTalk = (message: string) => {
   return SMALL_TALK_PATTERNS.some((pattern) => pattern.test(normalized));
 };
 
-const buildLexicalQuery = (text: string) => {
-  const tokens = Array.from(
-    new Set(
-      (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter(
-        (token) => token.length >= 3,
-      ),
-    ),
-  ).slice(0, 12);
-
-  return tokens.length > 0 ? tokens.join(" | ") : null;
-};
-
 const selectContextChunks = async (
   chatId: string,
   userId: string,
@@ -140,43 +126,7 @@ const selectContextChunks = async (
     (chunk) => chunk.distance <= MAX_COSINE_DISTANCE,
   );
 
-  const lexicalQuery = buildLexicalQuery(searchText);
-
-  const lexicalHits = lexicalQuery
-    ? await prisma.$queryRaw<ChunkCandidate[]>`
-        SELECT
-          dc."id",
-          dc."documentId",
-          dc."content",
-          dc."chunkIndex",
-          dc."pageNumber",
-          d."originalName",
-          d."version",
-          dc."embedding" <=> ${queryVector}::vector AS "distance"
-        FROM "document_chunk" dc
-        INNER JOIN "chat_document" cd ON cd."documentId" = dc."documentId"
-        INNER JOIN "document" d ON d."id" = dc."documentId"
-        WHERE cd."chatId" = ${chatId}
-          AND d."userId" = ${userId}
-          AND d."status" = 'READY'
-          AND d."isLatest" = true
-          AND dc."embedding" IS NOT NULL
-          AND dc."embedding" <=> ${queryVector}::vector <= ${LEXICAL_MAX_COSINE_DISTANCE}
-          AND to_tsvector('english', dc."content") @@ to_tsquery('english', ${lexicalQuery})
-        ORDER BY ts_rank_cd(
-          to_tsvector('english', dc."content"),
-          to_tsquery('english', ${lexicalQuery})
-        ) DESC
-        LIMIT ${LEXICAL_CANDIDATES};
-      `
-    : [];
-
-  const vectorIds = new Set(vectorHits.map((chunk) => chunk.id));
-
-  return [
-    ...vectorHits,
-    ...lexicalHits.filter((c) => !vectorIds.has(c.id)),
-  ].slice(0, MAX_CONTEXT_CHUNKS);
+  return vectorHits.slice(0, MAX_CONTEXT_CHUNKS);
 };
 
 const prepareAnswer = async (

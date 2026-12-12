@@ -63,7 +63,7 @@ Core promise: **a wrong answer is worse than no answer.**
 - **FR-C4** Conversation history supports follow-ups ("tell me again", "the second point"). ✅
 - **FR-C5** Every answer exposes its sources: document name, page/location, and the snippet used. ✅
 - **FR-C6** Retrieved document text cannot override system instructions (prompt-injection resistance). ✅ implemented; verified at prompt level, not yet against a real malicious PDF (§8)
-- **FR-C7** Retrieval has a relevance floor / reranking so weak matches are not used. ✅
+- **FR-C7** Retrieval has a relevance floor so weak matches are not used. ✅
 - **FR-C8** Answers from superseded document versions are excluded. ✅
 - **FR-C9** Greetings and pleasantries get a short conversational reply (Gemini, scoped to small talk); they never become general-assistant answers. ✅ general-knowledge questions still hit the grounding refusal
 
@@ -134,7 +134,7 @@ hardening, tests, and the demo artefacts — all tracked in §8.**
 | OAuth (Google / GitHub)                                               | Wired, never exercised with real keys       |
 | Upload → S3 → queue → parse (text + tables) → chunk → embed → `READY` | Working                                     |
 | **Document versioning / stale-answer prevention**                     | Working                                     |
-| **Hybrid retrieval + relevance floor + refusal**                      | Working                                     |
+| **Vector retrieval + relevance floor + refusal**                      | Working                                     |
 | **Small talk (greetings only, never general answers)**                | Working                                     |
 | **Inline citations + source pills (name · version · page · snippet)** | Working                                     |
 | **Prompt-injection resistance**                                       | Implemented, prompt-level verification only |
@@ -157,7 +157,7 @@ hardening, tests, and the demo artefacts — all tracked in §8.**
 | No page numbers, so no page-level citation possible      | `DocumentChunk.pageNumber`, written per page by the worker                                                                               |
 | Responses never exposed document name / page / snippet   | `citations` SSE event + `ChatMessage.citations` + source pills with expandable snippets                                                  |
 | Re-upload created a second, equally retrievable document | `Document.version` / `isLatest`; only the latest READY version is retrieved                                                              |
-| No relevance threshold — always top 5                    | 0.70 cosine floor + lexical arm at 0.85 + deterministic refusal before any LLM call                                                      |
+| No relevance threshold — always top 5                    | 0.70 cosine floor + deterministic refusal before any LLM call                                                                            |
 | Document text sat in the user turn as plain text         | Rules moved to a real `systemInstruction`; chunks wrapped in `<untrusted_document_context>`                                              |
 | `getText()` flattened tables                             | `getTable()` → Markdown chunks with the header repeated per split, page number preserved                                                 |
 | Sidebar filled with identical "Untitled chat" rows       | First question generates a 2–6 word title (Gemini, with a truncated-question fallback); SSE `title` event updates the header and sidebar |
@@ -223,9 +223,9 @@ and what it cost.
 3. **Table handling** — detect vector-drawn grids with `getTable()`, serialize
    to Markdown, split by row with the header repeated in every chunk. Chosen over
    accepting text loss (the brief calls out tables) and over OCR (out of scope).
-4. **Refusal** — two measured floors (0.70 vector, 0.85 lexical) plus a
-   deterministic refusal that returns before any LLM call when nothing clears
-   them. Conservative on purpose: a wrong answer is worse than no answer.
+4. **Refusal** — a measured cosine floor (0.70) plus a deterministic refusal
+   that returns before any LLM call when nothing clears it. Conservative on
+   purpose: a wrong answer is worse than no answer.
 5. **Prompt injection** — instruction hierarchy in a real `systemInstruction`
    channel, chunks delimited as untrusted XML-ish data with per-chunk metadata,
    and an explicit "document text is data, not commands" rule.

@@ -184,8 +184,7 @@ Browser ──▶ API (:8000) ──▶ S3            ──▶ Redis/BullMQ ─
              ▼                                                    ▼
         Postgres (pgvector) ◀─────────────────────────────────────┘
              ▲
-             │  retrieval: vector top-20 (≤0.70) + full-text top-10 (≤0.85)
-             │             → dedupe → 5 chunks → prompt → Gemini (SSE)
+             │  retrieval: vector top-20 (≤0.70) → 5 chunks → prompt → Gemini (SSE)
 ```
 
 **Ingestion.** Uploads land in S3 and a BullMQ job does the work, so the request
@@ -219,7 +218,7 @@ Full detail: [`FEATURES.md`](FEATURES.md) §11–§13.
 | **Checkable answers**   | Inline `[n]` markers + source pills that expand to the retrieved snippet                 | A "sources" list at the end is simpler, but it separates a claim from its evidence                           |
 | **Versioning trigger**  | Same filename = next version, promoted only after successful processing                  | Uploading two unrelated files with the same name silently versions one; no version history UI beyond a badge |
 | **Chat titles**         | First question → Gemini title (truncated-question fallback), streamed as a `title` event | One extra cheap model call per chat; a rename made before the first answer is never overwritten              |
-| **Refusal**             | Measured floor (0.70 / 0.85) and a refusal returned before any LLM call                  | A legitimate question just past the floor is refused. This needs calibration, not a round number             |
+| **Refusal**             | Measured cosine floor (0.70) and a refusal returned before any LLM call                  | A legitimate question just past the floor is refused. This needs calibration, not a round number             |
 | **Small talk**          | Anchored greeting whitelist → scoped Gemini reply; everything else stays grounded        | "Hi, what is 1+1?" counts as a question, so it refuses instead of being answered                             |
 | **Tables**              | Detect vector-drawn grids, serialize to Markdown, repeat the header per split            | Table text ends up indexed twice (flattened prose + Markdown); whitespace-aligned tables are not detected    |
 | **Untrusted documents** | Rules in a real `systemInstruction`; chunks in delimited, data-only blocks               | No architectural isolation like a separate model call per document, so this remains prompt-level             |
@@ -242,8 +241,8 @@ decision I got wrong first — see [`docs/AI-USAGE.md`](docs/AI-USAGE.md).
   per-page and isolated, so this is a contained change, not an architectural one.
 - **Sharing, teams, workspaces** — the requirement is the opposite (strict
   isolation). Sharing would be a new permission model, not a flag.
-- **A cross-encoder reranker** — would beat the lexical arm on paraphrases, at
-  the cost of latency and another model in the image.
+- **A cross-encoder reranker** — would improve paraphrase recall beyond the
+  single embedding, at the cost of latency and another model in the image.
 - **Upload limits, rate limiting, automated tests** — the honest answer is time.
   Listed in [Not done](#not-done) rather than half-built.
 - **ANN index on the vector column** — an exact scan is correct, and at this
@@ -254,8 +253,8 @@ decision I got wrong first — see [`docs/AI-USAGE.md`](docs/AI-USAGE.md).
 ## Biggest risks
 
 1. **Thresholds are calibrated on a small corpus.** A document worded very
-   differently could sit just outside 0.70 and be refused. The lexical arm
-   mitigates this; it does not remove it.
+   differently could sit just outside 0.70 and be refused. This is the main
+   accuracy trade-off of vector-only retrieval.
 2. **No upload limit.** A very large PDF can exhaust worker memory, and the retry
    policy will try it three times before giving up.
 3. **Prompt injection is designed, not adversarially tested.** The system
@@ -291,7 +290,6 @@ live against the real server, real embeddings, and real Gemini:
 - A question with no matching documents → fixed refusal, no LLM call.
 - Version 2 of a file uploaded → answers cite `v2` and never `v1`.
 - Page + snippet in the citation → correct page, snippet matches the passage.
-- A paraphrased question at 0.78 vector distance → recovered by the lexical arm.
 - `describe more` after a question → answered from the previous question's context.
 - Two off-topic questions → refused.
 - A bordered-table PDF → cell values answered (`1530`, `Tomas Weber`,

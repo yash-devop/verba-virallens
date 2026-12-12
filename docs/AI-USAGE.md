@@ -108,15 +108,16 @@ it was exclusionary.
 
 1. Floor raised to **0.70**, not guessed — chosen from the measured distribution
    of true positives.
-2. A **lexical arm** added (`to_tsquery` + `ts_rank_cd`, gated at 0.85) because
-   the worst misses were paraphrases and exact identifiers, which a 384-dim
-   sentence embedding handles poorly.
+2. A keyword (lexical) arm was tried as a second safety net, then removed to keep
+   retrieval to a single mechanism. The cost — paraphrases just past 0.70 are
+   refused — is documented in the README's risks.
 3. Floors moved into **named constants in code**, not env vars. An env value is
    a silent failure mode: a typo in a deployment config would reintroduce exactly
    this bug with no error anywhere.
-4. Re-verified with the same script: a paraphrased question at 0.78 distance is
-   now recovered by the lexical arm, and genuinely off-topic questions still
-   refuse.
+4. Re-verified with the same script: answerable questions inside the floor return
+   grounded answers with citations, and genuinely off-topic questions still
+   refuse. The 0.78 paraphrase now refuses — that is the accepted trade-off of
+   vector-only retrieval.
 
 **The lesson I would put in the review.** A similarity threshold is a hypothesis
 about your data, not a constant you can reason your way to. Validate it against

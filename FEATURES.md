@@ -25,7 +25,7 @@
 5. Types a question and/or stages PDFs, then sends.
 6. App creates the chat with a placeholder title → uploads files → attaches library docs → waits for indexing to finish → redirects to `/dashboard/chats/:id` → auto-sends the first prompt, which auto-titles the chat.
 7. Worker processes each PDF asynchronously, per page: S3 download → parse text **and tables** → clean → chunk (prose + Markdown tables) → embed → insert vectors → promote the version → mark `READY`.
-8. Sending a message embeds the question, runs **hybrid retrieval** (vector + full-text) scoped to that chat's latest `READY` documents, applies a relevance floor, and either streams a grounded Gemini answer with inline `[n]` citations or returns a deterministic refusal without calling the model.
+8. Sending a message embeds the question, runs **vector retrieval** scoped to that chat's latest `READY` documents, applies a relevance floor, and either streams a grounded Gemini answer with inline `[n]` citations or returns a deterministic refusal without calling the model.
 9. Assistant answer and its `citations` are saved; the answer renders as Markdown with source pills underneath.
 
 ---
@@ -364,18 +364,13 @@ Two ordering guarantees fall out of that: chunks exist before `READY`, so retrie
 
 All constants live at the top of `apps/server/src/modules/chat-message/message.service.ts`.
 
-**Scoping — identical in both queries:** chunks are joined through `chat_document` → `document` and filtered to `cd."chatId"`, `d."userId"`, `d."status" = 'READY'`, `d."isLatest" = true`. Tenant isolation is the `userId` predicate in the SQL, not just a chat lookup.
+**Scoping:** chunks are joined through `chat_document` → `document` and filtered to `cd."chatId"`, `d."userId"`, `d."status" = 'READY'`, `d."isLatest" = true`. Tenant isolation is the `userId` predicate in the SQL, not just a chat lookup.
 
-**Two retrieval arms, then a merge:**
-
-1. **Vector** — cosine distance (`<=>`), top **20** candidates, keep only those at distance ≤ **0.70**.
-2. **Lexical** — Postgres full-text: up to 12 unique tokens of ≥3 characters, OR-joined into `to_tsquery('english', …)`, ranked by `ts_rank_cd`, top **10**, and gated at distance ≤ **0.85** so a keyword hit on an unrelated chunk cannot sneak in.
-
-Hits are de-duplicated by chunk id and capped at **5** context chunks. The lexical arm exists because a 384-dim sentence embedding does not reliably encode exact identifiers (`MARIGOLD-42`, `BDG-1017`), which vectors alone get wrong.
+**Vector retrieval:** the question is embedded with the same local model as the chunks. Cosine distance (`<=>`) ranks the candidates, the top **20** are fetched, anything above **0.70** is discarded, and the closest **5** chunks become the context.
 
 **Small talk.** Messages that match a strict, anchored list of greetings and pleasantries ("hii how are you?", "good morning", "thanks a lot", "bye", "who are you", "what can you do", "ok") are answered by Gemini with a separate system instruction that forbids factual, mathematical, advice, and NSFW replies. The pattern must consume the whole message, so "hello, what is 1+1?" or "how are taxes calculated" do not qualify and take the normal retrieval → refusal path. Small talk creates no chat title; the first substantive question still does.
 
-**Refusal.** If both arms return nothing, the server persists the refusal message and returns **before calling Gemini**, so "not in the documents" is deterministic rather than something the model might decide to override.
+**Refusal.** If the vector search returns nothing under the floor, the server persists the refusal message and returns **before calling Gemini**, so "not in the documents" is deterministic rather than something the model might decide to override.
 
 **Follow-ups.** Messages matching `^(more|describe|explain|why|it|that|…)` embed the previous user question together with the new message; if that returns nothing, it retries with the bare message. The pattern is deliberately narrow so an unrelated short question still refuses instead of inheriting stale context.
 
@@ -424,9 +419,9 @@ Chunks created before page numbers were stored have `pageNumber = null`, so thei
 
 ## 15. What exists vs. what doesn't
 
-**Working end to end:** auth + verification, chat CRUD (create/list/rename/delete), **auto-titled chats from the first question**, PDF upload, async ingestion with retries and visible status, per-page text **and table** chunking, chunked embeddings in pgvector, **document versioning with latest-version-only retrieval**, **hybrid retrieval with a relevance floor**, **grounded answers with inline citations and source pills**, **deterministic refusal before the LLM call**, **prompt-injection defenses**, **tenant isolation on every message/document path**, Markdown rendering, document library with attach/detach/download/hard delete, status banners, version badges, optimistic + streaming chat UX, one-command local run.
+**Working end to end:** auth + verification, chat CRUD (create/list/rename/delete), **auto-titled chats from the first question**, PDF upload, async ingestion with retries and visible status, per-page text **and table** chunking, chunked embeddings in pgvector, **document versioning with latest-version-only retrieval**, **vector retrieval with a relevance floor**, **grounded answers with inline citations and source pills**, **deterministic refusal before the LLM call**, **prompt-injection defenses**, **tenant isolation on every message/document path**, Markdown rendering, document library with attach/detach/download/hard delete, status banners, version badges, optimistic + streaming chat UX, one-command local run.
 
-**Verified live** (real server, real embeddings, real Gemini): no-context refusal; version + page + snippet correctness; a paraphrased question outside the vector floor recovered by the lexical arm; a follow-up answered from previous-question context; table values answered from a bordered-table PDF; citations persisted and returned by `GET /messages`.
+**Verified live** (real server, real embeddings, real Gemini): no-context refusal; version + page + snippet correctness; a follow-up answered from previous-question context; table values answered from a bordered-table PDF; citations persisted and returned by `GET /messages`.
 
 **Not built yet** — the full list with reasons is in §16; the short version:
 
