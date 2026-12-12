@@ -185,7 +185,7 @@ apps/server/src/
 
 - Long-form reference and decision records live in `docs/`, not here. Keep this file as the short always-on index.
 - `README.md` → run instructions, architecture narrative, decisions/trade-offs, known risks.
-- `requirements.md` → requirements with per-item status; the known-gaps list is §8.
+- `requirements.md` → the requirement spec: goals, functional/non-functional requirements, deliverables, acceptance criteria.
 - `FEATURES.md` → as-built feature reference (pipeline, retrieval, data model); known gaps are §16.
 - `docs/AI-USAGE.md` → AI setup, main prompts, and where the AI was wrong.
 - Deployment steps are not documented yet; local and production runs both go through the `pnpm` scripts.

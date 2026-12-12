@@ -302,8 +302,7 @@ live against the real server, real embeddings, and real Gemini:
 
 ## Not done
 
-Tracked with reasons in [`requirements.md`](requirements.md) §8 and
-[`FEATURES.md`](FEATURES.md) §16. Summary:
+Tracked with reasons in [`FEATURES.md`](FEATURES.md) §16. Summary:
 
 | Gap                       | Note                                                  |
 | ------------------------- | ----------------------------------------------------- |
@@ -320,9 +319,9 @@ Tracked with reasons in [`requirements.md`](requirements.md) §8 and
 
 ## Documentation
 
-| File                                   | What it covers                                       |
-| -------------------------------------- | ---------------------------------------------------- |
-| [`requirements.md`](requirements.md)   | Requirements, status per item, decisions, known gaps |
-| [`FEATURES.md`](FEATURES.md)           | As-built feature reference, pipeline, data model     |
-| [`docs/AI-USAGE.md`](docs/AI-USAGE.md) | AI setup, main prompts, and where the AI was wrong   |
-| [`AGENTS.md`](AGENTS.md)               | The always-on instruction file used while building   |
+| File                                   | What it covers                                         |
+| -------------------------------------- | ------------------------------------------------------ |
+| [`requirements.md`](requirements.md)   | Requirement spec: goals, FRs/NFRs, acceptance criteria |
+| [`FEATURES.md`](FEATURES.md)           | As-built feature reference, pipeline, data model       |
+| [`docs/AI-USAGE.md`](docs/AI-USAGE.md) | AI setup, main prompts, and where the AI was wrong     |
+| [`AGENTS.md`](AGENTS.md)               | The always-on instruction file used while building     |
