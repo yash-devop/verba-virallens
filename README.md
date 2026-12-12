@@ -214,16 +214,17 @@ Full detail: [`FEATURES.md`](FEATURES.md) §11–§13.
 
 ## Key decisions and trade-offs
 
-| Decision                | What I chose                                                                  | What I gave up                                                                                               |
-| ----------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| **Checkable answers**   | Inline `[n]` markers + source pills that expand to the retrieved snippet      | A "sources" list at the end is simpler, but it separates a claim from its evidence                           |
-| **Versioning trigger**  | Same filename = next version, promoted only after successful processing       | Uploading two unrelated files with the same name silently versions one; no version history UI beyond a badge |
-| **Refusal**             | Measured floor (0.70 / 0.85) and a refusal returned before any LLM call       | A legitimate question just past the floor is refused. This needs calibration, not a round number             |
-| **Tables**              | Detect vector-drawn grids, serialize to Markdown, repeat the header per split | Table text ends up indexed twice (flattened prose + Markdown); whitespace-aligned tables are not detected    |
-| **Untrusted documents** | Rules in a real `systemInstruction`; chunks in delimited, data-only blocks    | No architectural isolation like a separate model call per document, so this remains prompt-level             |
-| **Embeddings**          | Local `all-MiniLM-L6-v2`, quantized, 384 dims                                 | No hosted API cost or network dependency, but a ~256-token window truncates long chunks                      |
-| **Retrieval tuning**    | Constants in code, not env vars                                               | Changing a floor needs a deploy — deliberately, because a wrong env value silently broke retrieval once      |
-| **Vector search**       | Exact scan (`<=>`), no ANN index                                              | Correct and fast at this size; it becomes linear as the corpus grows                                         |
+| Decision                | What I chose                                                                             | What I gave up                                                                                               |
+| ----------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **Checkable answers**   | Inline `[n]` markers + source pills that expand to the retrieved snippet                 | A "sources" list at the end is simpler, but it separates a claim from its evidence                           |
+| **Versioning trigger**  | Same filename = next version, promoted only after successful processing                  | Uploading two unrelated files with the same name silently versions one; no version history UI beyond a badge |
+| **Chat titles**         | First question → Gemini title (truncated-question fallback), streamed as a `title` event | One extra cheap model call per chat; a rename made before the first answer is never overwritten              |
+| **Refusal**             | Measured floor (0.70 / 0.85) and a refusal returned before any LLM call                  | A legitimate question just past the floor is refused. This needs calibration, not a round number             |
+| **Tables**              | Detect vector-drawn grids, serialize to Markdown, repeat the header per split            | Table text ends up indexed twice (flattened prose + Markdown); whitespace-aligned tables are not detected    |
+| **Untrusted documents** | Rules in a real `systemInstruction`; chunks in delimited, data-only blocks               | No architectural isolation like a separate model call per document, so this remains prompt-level             |
+| **Embeddings**          | Local `all-MiniLM-L6-v2`, quantized, 384 dims                                            | No hosted API cost or network dependency, but a ~256-token window truncates long chunks                      |
+| **Retrieval tuning**    | Constants in code, not env vars                                                          | Changing a floor needs a deploy — deliberately, because a wrong env value silently broke retrieval once      |
+| **Vector search**       | Exact scan (`<=>`), no ANN index                                                         | Correct and fast at this size; it becomes linear as the corpus grows                                         |
 
 The one I would defend hardest is the **refusal floor**, because it inverts the
 usual default: the system would rather say "I don't know" than produce a
@@ -242,8 +243,6 @@ decision I got wrong first — see [`docs/AI-USAGE.md`](docs/AI-USAGE.md).
   isolation). Sharing would be a new permission model, not a flag.
 - **A cross-encoder reranker** — would beat the lexical arm on paraphrases, at
   the cost of latency and another model in the image.
-- **Auto-rename of chats** — not built; every chat is created as "Untitled chat"
-  and manual rename works. Listed in [Not done](#not-done).
 - **Upload limits, rate limiting, automated tests** — the honest answer is time.
   Listed in [Not done](#not-done) rather than half-built.
 - **ANN index on the vector column** — an exact scan is correct, and at this
@@ -306,17 +305,16 @@ live against the real server, real embeddings, and real Gemini:
 Tracked with reasons in [`requirements.md`](requirements.md) §8 and
 [`FEATURES.md`](FEATURES.md) §16. Summary:
 
-| Gap                       | Note                                                   |
-| ------------------------- | ------------------------------------------------------ |
-| Automated tests           | Zero test files; verification above was manual         |
-| Upload size / page limits | Multer has a MIME filter only                          |
-| Rate limiting             | No limiter on upload or chat endpoints                 |
-| Log noise                 | Multer logs the file object; worker logs every vector  |
-| Auto-rename of chats      | Every chat stays "Untitled chat" until renamed by hand |
-| Sidebar search            | Rendered, not wired                                    |
-| Observability             | `console.log` only                                     |
-| Accessibility audit       | Never run                                              |
-| Demo video, deployed URL  | Local one-command run only                             |
+| Gap                       | Note                                                  |
+| ------------------------- | ----------------------------------------------------- |
+| Automated tests           | Zero test files; verification above was manual        |
+| Upload size / page limits | Multer has a MIME filter only                         |
+| Rate limiting             | No limiter on upload or chat endpoints                |
+| Log noise                 | Multer logs the file object; worker logs every vector |
+| Sidebar search            | Rendered, not wired                                   |
+| Observability             | `console.log` only                                    |
+| Accessibility audit       | Never run                                             |
+| Demo video, deployed URL  | Local one-command run only                            |
 
 ---
 

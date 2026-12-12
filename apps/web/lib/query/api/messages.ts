@@ -26,6 +26,7 @@ export interface StreamMessageResult {
   assistantMessage: ChatMessage;
   citations: Citation[];
   llmresponse: string;
+  title?: string | null;
 }
 
 export interface ApiResponse<T> {
@@ -52,6 +53,7 @@ export async function streamMessage(
   userMessage: string,
   onToken: (delta: string) => void,
   onCitations?: (citations: Citation[]) => void,
+  onTitle?: (title: string) => void,
 ): Promise<StreamMessageResult> {
   const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
   const response = await fetch(
@@ -96,6 +98,9 @@ export async function streamMessage(
     } else if (event === "citations") {
       const payload = JSON.parse(data) as { citations?: Citation[] };
       onCitations?.(payload.citations ?? []);
+    } else if (event === "title") {
+      const payload = JSON.parse(data) as { title?: string };
+      if (payload.title) onTitle?.(payload.title);
     } else if (event === "done") {
       const payload = JSON.parse(data) as { data: StreamMessageResult };
       result = payload.data;

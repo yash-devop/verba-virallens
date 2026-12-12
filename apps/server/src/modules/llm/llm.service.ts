@@ -27,6 +27,14 @@ const SYSTEM_INSTRUCTION = `You are Verba, a document-grounded assistant that he
 - Only cite indexes that exist in the context. Never invent or renumber citations.
 - Do not list a separate sources section; the interface renders the sources from your inline markers.`;
 
+const TITLE_SYSTEM_INSTRUCTION = `You title conversations. Given the user's first question, reply with a short, specific title for the conversation.
+
+Rules:
+- 2 to 6 words.
+- Title case, no surrounding quotes, no trailing punctuation.
+- Describe the topic, not the act of asking. Never start with "Question about", "Chat about", or "Summary of".
+- Reply with the title only, nothing else.`;
+
 export const LLMService = {
   generateSafePrompt: (context: string, history: string, message: string) => {
     const prompt = `
@@ -63,6 +71,28 @@ ${message}
       if (error instanceof AppError) throw error;
       console.log("Gemini error", error);
       throw new AppError("Failed to generate LLM answer", 502, "FAILED", {
+        cause: error,
+      });
+    }
+  },
+  generateChatTitle: async (question: string) => {
+    try {
+      const res = await geminiAI.models.generateContent({
+        model: "gemini-3.5-flash-lite",
+        contents: question.slice(0, 600),
+        config: {
+          systemInstruction: TITLE_SYSTEM_INSTRUCTION,
+        },
+      });
+      if (!res.text) {
+        throw new AppError("Gemini returned no title.", 502, "FAILED");
+      }
+
+      return res.text;
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      console.log("Gemini title error", error);
+      throw new AppError("Failed to generate chat title", 502, "FAILED", {
         cause: error,
       });
     }

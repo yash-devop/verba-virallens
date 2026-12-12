@@ -1,6 +1,7 @@
 import { Prisma, prisma } from "@repo/db";
 import { getEmbeddings } from "@repo/embeddings";
 import { AppError } from "../../middlewares/error.middleware";
+import { ChatService } from "../chat/chat.service";
 import { LLMService } from "../llm/llm.service";
 
 const MAX_COSINE_DISTANCE = 0.7;
@@ -237,6 +238,7 @@ ${chunksMarkup}
     chatMessage,
     citations,
     hasContext: contextChunks.length > 0,
+    isFirstUserMessage: !previousUserMessage,
     systemInstruction,
     prompt,
   };
@@ -250,10 +252,20 @@ export const ChatMessageService = {
     message: string,
   ) => {
     try {
-      const { chatMessage, citations, hasContext, prompt, systemInstruction } =
-        await prepareAnswer(chatId, userId, role, message);
+      const {
+        chatMessage,
+        citations,
+        hasContext,
+        isFirstUserMessage,
+        prompt,
+        systemInstruction,
+      } = await prepareAnswer(chatId, userId, role, message);
 
       if (!hasContext) {
+        const title = isFirstUserMessage
+          ? await ChatService.autoGenerateTitle(chatId, userId, message)
+          : null;
+
         const assistantMessage = await prisma.chatMessage.create({
           data: {
             role: "ASSISTANT",
@@ -269,6 +281,7 @@ export const ChatMessageService = {
             assistantMessage,
             citations,
             llmresponse: NO_CONTEXT_REFUSAL,
+            title,
           },
           message: "Message sent successfully",
         };
@@ -288,12 +301,17 @@ export const ChatMessageService = {
         },
       });
 
+      const title = isFirstUserMessage
+        ? await ChatService.autoGenerateTitle(chatId, userId, message)
+        : null;
+
       return {
         data: {
           chatMessage,
           assistantMessage,
           citations,
           llmresponse,
+          title,
         },
         message: "Message sent successfully",
       };
@@ -309,10 +327,26 @@ export const ChatMessageService = {
     message: string,
     onToken: (delta: string) => void,
     onCitations: (citations: Citation[]) => void,
+    onTitle: (title: string) => void,
   ) => {
     try {
-      const { chatMessage, citations, hasContext, prompt, systemInstruction } =
-        await prepareAnswer(chatId, userId, role, message);
+      const {
+        chatMessage,
+        citations,
+        hasContext,
+        isFirstUserMessage,
+        prompt,
+        systemInstruction,
+      } = await prepareAnswer(chatId, userId, role, message);
+
+      const titleTask = isFirstUserMessage
+        ? ChatService.autoGenerateTitle(chatId, userId, message)
+            .then((title) => {
+              if (title) onTitle(title);
+              return title;
+            })
+            .catch(() => null)
+        : Promise.resolve<string | null>(null);
 
       if (!hasContext) {
         onCitations(citations);
@@ -333,6 +367,7 @@ export const ChatMessageService = {
             assistantMessage,
             citations,
             llmresponse: NO_CONTEXT_REFUSAL,
+            title: await titleTask,
           },
           message: "Message sent successfully",
         };
@@ -368,6 +403,7 @@ export const ChatMessageService = {
           assistantMessage,
           citations,
           llmresponse: fullText,
+          title: await titleTask,
         },
         message: "Message sent successfully",
       };

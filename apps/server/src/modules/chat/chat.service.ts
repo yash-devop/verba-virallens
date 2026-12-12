@@ -1,5 +1,32 @@
 import { Prisma, prisma } from "@repo/db";
 import { AppError } from "../../middlewares/error.middleware";
+import { LLMService } from "../llm/llm.service";
+
+const UNTITLED_CHAT_TITLES = new Set(["", "Untitled chat", "Default Chat"]);
+const MAX_TITLE_LENGTH = 60;
+const FALLBACK_TITLE_WORDS = 8;
+
+const trimToLength = (value: string, max: number) => {
+  if (value.length <= max) return value;
+  const cut = value.slice(0, max);
+  const lastSpace = cut.lastIndexOf(" ");
+  return (lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd();
+};
+
+const normalizeTitle = (raw: string) =>
+  trimToLength(
+    raw
+      .replace(/\s+/g, " ")
+      .replace(/^["'`\s]+|["'`\s]+$/g, "")
+      .replace(/[.!?:;,]+$/, "")
+      .trim(),
+    MAX_TITLE_LENGTH,
+  );
+
+const fallbackTitle = (question: string) => {
+  const words = question.trim().split(/\s+/).slice(0, FALLBACK_TITLE_WORDS);
+  return normalizeTitle(words.join(" "));
+};
 
 export const ChatService = {
   createChat: async (title: string, userId: string) => {
@@ -14,6 +41,38 @@ export const ChatService = {
     } catch (error) {
       if (error instanceof AppError) throw error;
       throw new AppError("Chat Creation failed", 400, "FAILED");
+    }
+  },
+  autoGenerateTitle: async (
+    chatId: string,
+    userId: string,
+    firstQuestion: string,
+  ) => {
+    const chat = await prisma.chat.findFirst({
+      where: { id: chatId, userId },
+      select: { title: true },
+    });
+
+    if (!chat || !UNTITLED_CHAT_TITLES.has(chat.title.trim())) return null;
+
+    let title: string | null = null;
+    try {
+      title = normalizeTitle(await LLMService.generateChatTitle(firstQuestion));
+    } catch {
+      title = null;
+    }
+
+    if (!title) title = fallbackTitle(firstQuestion);
+    if (!title) return null;
+
+    try {
+      const { count } = await prisma.chat.updateMany({
+        where: { id: chatId, userId, title: chat.title },
+        data: { title },
+      });
+      return count > 0 ? title : null;
+    } catch {
+      return null;
     }
   },
   getChats: async (userId: string) => {

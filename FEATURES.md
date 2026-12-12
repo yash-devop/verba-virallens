@@ -23,7 +23,7 @@
 3. Account requires email verification → `/verify-email`. Locally, the link is printed to the `pnpm dev` terminal.
 4. Verified user hits `/dashboard` (new chat screen).
 5. Types a question and/or stages PDFs, then sends.
-6. App creates the chat (title **"Untitled chat"** — it is not auto-renamed) → uploads files → attaches library docs → waits for indexing to finish → redirects to `/dashboard/chats/:id` → auto-sends the first prompt.
+6. App creates the chat with a placeholder title → uploads files → attaches library docs → waits for indexing to finish → redirects to `/dashboard/chats/:id` → auto-sends the first prompt, which auto-titles the chat.
 7. Worker processes each PDF asynchronously, per page: S3 download → parse text **and tables** → clean → chunk (prose + Markdown tables) → embed → insert vectors → promote the version → mark `READY`.
 8. Sending a message embeds the question, runs **hybrid retrieval** (vector + full-text) scoped to that chat's latest `READY` documents, applies a relevance floor, and either streams a grounded Gemini answer with inline `[n]` citations or returns a deterministic refusal without calling the model.
 9. Assistant answer and its `citations` are saved; the answer renders as Markdown with source pills underneath.
@@ -161,7 +161,7 @@ Collapsible sidebar (`collapsible="icon"` — collapses to icons on desktop; she
 **What happens on submit**
 
 1. Prompt is trimmed; empty prompts do nothing.
-2. Chat is created titled **"Untitled chat"** (manual rename only — no auto-title, see §16).
+2. Chat is created with the placeholder title **"Untitled chat"**; the first question auto-titles it (see §8).
 3. Staged files are uploaded to that chat.
    - If upload fails: toast, prompt restored, and you're moved into the created chat instead of sending an ungrounded message.
 4. Staged library documents are attached (`Promise.allSettled` — one failure doesn't cancel the rest; each failure toasts).
@@ -276,6 +276,7 @@ Nothing is uploaded or linked until the first message is sent.
 
 - optimistic user bubble + empty assistant placeholder are inserted immediately
 - a `citations` SSE event arrives **before** the first token, so source pills render while the answer is still typing
+- on the first user message the server generates a 2–6 word title from the question and streams a `title` SSE event; the header and sidebar update in place (manual renames are left untouched, and a truncated question is used if Gemini fails)
 - answer tokens append into the assistant bubble as they stream (SSE)
 - on success the placeholder is swapped for the real saved message (with its persisted citations)
 - on failure the previous message list is restored and the prompt is put back in the composer on the new-chat path
@@ -394,7 +395,7 @@ Conversation history is the last 10 messages (excluding the just-saved user mess
 ## 13. Data model
 
 - **User** — better-auth managed.
-- **Chat** — `id`, `title`, `userId`, timestamps. The title is set once at creation ("Untitled chat") and only changes when renamed by hand.
+- **Chat** — `id`, `title`, `userId`, timestamps. The title starts as "Untitled chat" and is replaced once from the first question; manual rename and delete remain available.
 - **ChatMessage** — `chatId`, `role` (`USER` / `ASSISTANT`), `message`, `citations` (JSON snapshot: `index`, `documentId`, `originalName`, `version`, `pageNumber`, `snippet`), timestamps.
 - **Document** — `userId`, `originalName`, `storageKey`, `mimeType`, `size`, `version`, `isLatest`, `status` (`PROCESSING`/`READY`/`FAILED`), `errorCode`, `errorMessage`, timestamps. `@@index([userId, originalName])` drives version lookup.
 - **ChatDocument** — composite PK `[chatId, documentId]`, cascade deletes both ways.
@@ -420,7 +421,7 @@ Chunks created before page numbers were stored have `pageNumber = null`, so thei
 
 ## 15. What exists vs. what doesn't
 
-**Working end to end:** auth + verification, chat CRUD (create/list/rename/delete), PDF upload, async ingestion with retries and visible status, per-page text **and table** chunking, chunked embeddings in pgvector, **document versioning with latest-version-only retrieval**, **hybrid retrieval with a relevance floor**, **grounded answers with inline citations and source pills**, **deterministic refusal before the LLM call**, **prompt-injection defenses**, **tenant isolation on every message/document path**, Markdown rendering, document library with attach/detach/download/hard delete, status banners, version badges, optimistic + streaming chat UX, one-command local run.
+**Working end to end:** auth + verification, chat CRUD (create/list/rename/delete), **auto-titled chats from the first question**, PDF upload, async ingestion with retries and visible status, per-page text **and table** chunking, chunked embeddings in pgvector, **document versioning with latest-version-only retrieval**, **hybrid retrieval with a relevance floor**, **grounded answers with inline citations and source pills**, **deterministic refusal before the LLM call**, **prompt-injection defenses**, **tenant isolation on every message/document path**, Markdown rendering, document library with attach/detach/download/hard delete, status banners, version badges, optimistic + streaming chat UX, one-command local run.
 
 **Verified live** (real server, real embeddings, real Gemini): no-context refusal; version + page + snippet correctness; a paraphrased question outside the vector floor recovered by the lexical arm; a follow-up answered from previous-question context; table values answered from a bordered-table PDF; citations persisted and returned by `GET /messages`.
 
@@ -428,7 +429,6 @@ Chunks created before page numbers were stored have `pageNumber = null`, so thei
 
 - automated tests
 - upload size / page limits and rate limiting
-- auto-rename of chats
 - structured logging / observability
 - sidebar search wiring
 - accessibility audit, performance measurement
@@ -442,36 +442,35 @@ Nothing here is hidden behind a ✅ elsewhere in this document.
 
 ### Engineering
 
-| #   | Gap                                | Why it matters                                                                                                                                                                                           | Where                                                             |
-| --- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 1   | **Automated tests — zero files**   | `pnpm test` does nothing. The brief asks for retrieval / grounding / security coverage; what exists is live verification scripts run by hand, not repo tests.                                            | nothing to point at — that is the problem                         |
-| 2   | **No upload size / page limit**    | Multer runs the whole file into memory, then the worker parses, chunks and embeds it in memory. A very large PDF is an OOM, not an error message.                                                        | `apps/server/src/lib/multer/index.ts`                             |
-| 3   | **No rate limiting**               | Upload and chat endpoints are unbounded; a script can burn Gemini quota or fill the bucket. Auth has no throttling either.                                                                               | no limiter mounted                                                |
-| 4   | **Log noise**                      | Multer's `console.log("file", file)` prints the entire file object; the worker's `console.log("values", values)` prints every 384-dim vector on every job.                                               | `lib/multer/index.ts`, `apps/worker/src/index.ts`                 |
-| 5   | **No auto-rename of chats**        | New chats are created as **"Untitled chat"** and keep that title until renamed by hand, so the sidebar fills with identical rows. Generating a title from the first question is a small, high-value fix. | `apps/web/app/dashboard/page.tsx` → `createChat("Untitled chat")` |
-| 6   | **Observability is `console.log`** | No structured logs, no job metrics, no record of which retrieval arm produced a chunk.                                                                                                                   | server + worker                                                   |
-| 7   | **Performance unmeasured**         | No page cap; whole PDF in RAM; all vectors in a single `INSERT`. No ingestion-time numbers for a long PDF.                                                                                               | worker pipeline                                                   |
-| 8   | **No ANN index on `embedding`**    | `<=>` is an exact sequential scan. Fine at this scale, linear as the corpus grows — needs `hnsw` / `ivfflat`.                                                                                            | `document_chunk.embedding`                                        |
-| 9   | **Sidebar search not wired**       | The input renders but filters nothing.                                                                                                                                                                   | `apps/web/components/app-sidebar.tsx`                             |
+| #   | Gap                                | Why it matters                                                                                                                                                | Where                                             |
+| --- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| 1   | **Automated tests — zero files**   | `pnpm test` does nothing. The brief asks for retrieval / grounding / security coverage; what exists is live verification scripts run by hand, not repo tests. | nothing to point at — that is the problem         |
+| 2   | **No upload size / page limit**    | Multer runs the whole file into memory, then the worker parses, chunks and embeds it in memory. A very large PDF is an OOM, not an error message.             | `apps/server/src/lib/multer/index.ts`             |
+| 3   | **No rate limiting**               | Upload and chat endpoints are unbounded; a script can burn Gemini quota or fill the bucket. Auth has no throttling either.                                    | no limiter mounted                                |
+| 4   | **Log noise**                      | Multer's `console.log("file", file)` prints the entire file object; the worker's `console.log("values", values)` prints every 384-dim vector on every job.    | `lib/multer/index.ts`, `apps/worker/src/index.ts` |
+| 5   | **Observability is `console.log`** | No structured logs, no job metrics, no record of which retrieval arm produced a chunk.                                                                        | server + worker                                   |
+| 6   | **Performance unmeasured**         | No page cap; whole PDF in RAM; all vectors in a single `INSERT`. No ingestion-time numbers for a long PDF.                                                    | worker pipeline                                   |
+| 7   | **No ANN index on `embedding`**    | `<=>` is an exact sequential scan. Fine at this scale, linear as the corpus grows — needs `hnsw` / `ivfflat`.                                                 | `document_chunk.embedding`                        |
+| 8   | **Sidebar search not wired**       | The input renders but filters nothing.                                                                                                                        | `apps/web/components/app-sidebar.tsx`             |
 
 ### Verification
 
 | #   | Gap                                     | Notes                                                                                                                                                                                                            |
 | --- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 10  | **Bordered tables are the tested case** | Verified with a generated PDF whose grid is drawn with vector strokes. Whitespace-aligned tables are not detected (they fall back to flattened text); merged cells and wrapped rows can still produce odd cells. |
-| 11  | **No live prompt-injection run**        | System channel, untrusted delimiters and the "document text is data" rule are in place, but no PDF containing an actual injected instruction has been pushed through the pipeline end to end.                    |
+| 9   | **Bordered tables are the tested case** | Verified with a generated PDF whose grid is drawn with vector strokes. Whitespace-aligned tables are not detected (they fall back to flattened text); merged cells and wrapped rows can still produce odd cells. |
+| 10  | **No live prompt-injection run**        | System channel, untrusted delimiters and the "document text is data" rule are in place, but no PDF containing an actual injected instruction has been pushed through the pipeline end to end.                    |
 
 ### Product
 
 | #   | Gap                     | Notes                                                                   |
 | --- | ----------------------- | ----------------------------------------------------------------------- |
-| 12  | **OAuth end-to-end**    | Providers configured; requires real keys; never exercised.              |
-| 13  | **Accessibility audit** | Never run. Pills are `<button>` with `aria-expanded`, so not from zero. |
-| 14  | **No OCR**              | Scanned PDFs fail as `PDF_PARSE_FAILED` rather than indexing garbage.   |
+| 11  | **OAuth end-to-end**    | Providers configured; requires real keys; never exercised.              |
+| 12  | **Accessibility audit** | Never run. Pills are `<button>` with `aria-expanded`, so not from zero. |
+| 13  | **No OCR**              | Scanned PDFs fail as `PDF_PARSE_FAILED` rather than indexing garbage.   |
 
 ### Submission artefacts
 
 | #   | Gap                 |
 | --- | ------------------- |
-| 15  | **Demo video** (D5) |
-| 16  | **Deployed URL**    |
+| 14  | **Demo video** (D5) |
+| 15  | **Deployed URL**    |

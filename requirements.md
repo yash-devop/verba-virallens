@@ -68,7 +68,7 @@ Core promise: **a wrong answer is worse than no answer.**
 
 ### 3.4 Chat management & UX
 
-- **FR-U1** Create, list, rename, and delete chats. ✅ manual rename only; no auto-title (§8)
+- **FR-U1** Create, list, rename, and delete chats; new chats are auto-titled from the first question. ✅ manual rename still available
 - **FR-U2** Upload/stage documents from the welcome screen and the composer. ✅
 - **FR-U3** Show document status badges and refresh while processing. ✅
 - **FR-U4** Render assistant answers as Markdown (headings, lists, tables, code). ✅
@@ -139,6 +139,7 @@ hardening, tests, and the demo artefacts — all tracked in §8.**
 | **Strict tenant isolation on chat/message/upload paths**              | Working                                     |
 | **Table-aware extraction**                                            | Working for bordered tables; no OCR         |
 | Chat + document UX (stage, attach, detach, delete, status)            | Working                                     |
+| **Auto-titled chats from the first question**                         | Working                                     |
 | Automated tests                                                       | Missing                                     |
 | Upload limits / rate limiting                                         | Missing                                     |
 | Observability                                                         | `console.log` only                          |
@@ -147,16 +148,17 @@ hardening, tests, and the demo artefacts — all tracked in §8.**
 
 ### Resolved since the first review (with evidence)
 
-| Gap from the first pass                                  | Now                                                                                         |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Message paths loaded a chat by `id` only                 | `authMiddleware` → `userId` on every route; `assertChatAccess` before any read/write        |
-| Upload linked a document to any `chatId`                 | `uploadDocuments` verifies `chat.findFirst({ id, userId })` before creating the row         |
-| No page numbers, so no page-level citation possible      | `DocumentChunk.pageNumber`, written per page by the worker                                  |
-| Responses never exposed document name / page / snippet   | `citations` SSE event + `ChatMessage.citations` + source pills with expandable snippets     |
-| Re-upload created a second, equally retrievable document | `Document.version` / `isLatest`; only the latest READY version is retrieved                 |
-| No relevance threshold — always top 5                    | 0.70 cosine floor + lexical arm at 0.85 + deterministic refusal before any LLM call         |
-| Document text sat in the user turn as plain text         | Rules moved to a real `systemInstruction`; chunks wrapped in `<untrusted_document_context>` |
-| `getText()` flattened tables                             | `getTable()` → Markdown chunks with the header repeated per split, page number preserved    |
+| Gap from the first pass                                  | Now                                                                                                                                      |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Message paths loaded a chat by `id` only                 | `authMiddleware` → `userId` on every route; `assertChatAccess` before any read/write                                                     |
+| Upload linked a document to any `chatId`                 | `uploadDocuments` verifies `chat.findFirst({ id, userId })` before creating the row                                                      |
+| No page numbers, so no page-level citation possible      | `DocumentChunk.pageNumber`, written per page by the worker                                                                               |
+| Responses never exposed document name / page / snippet   | `citations` SSE event + `ChatMessage.citations` + source pills with expandable snippets                                                  |
+| Re-upload created a second, equally retrievable document | `Document.version` / `isLatest`; only the latest READY version is retrieved                                                              |
+| No relevance threshold — always top 5                    | 0.70 cosine floor + lexical arm at 0.85 + deterministic refusal before any LLM call                                                      |
+| Document text sat in the user turn as plain text         | Rules moved to a real `systemInstruction`; chunks wrapped in `<untrusted_document_context>`                                              |
+| `getText()` flattened tables                             | `getTable()` → Markdown chunks with the header repeated per split, page number preserved                                                 |
+| Sidebar filled with identical "Untitled chat" rows       | First question generates a 2–6 word title (Gemini, with a truncated-question fallback); SSE `title` event updates the header and sidebar |
 
 ---
 
@@ -166,39 +168,38 @@ Everything below is a real gap. None of it is hidden behind a ✅.
 
 ### Engineering
 
-| #   | Gap                                   | Why it matters                                                                                                                                                                                                | Where                                                             |
-| --- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 1   | **Automated tests — zero files**      | The brief asks for retrieval/grounding/security coverage. `pnpm test` does nothing. Verification so far is live scripts, not repo tests.                                                                      | nothing to point at — that's the problem                          |
-| 2   | **No upload size / page limit**       | A 200 MB PDF is accepted into memory, then the whole file is parsed, chunked, and embedded in memory. Easy DoS and OOM.                                                                                       | `apps/server/src/lib/multer/index.ts`                             |
-| 3   | **No rate limiting**                  | Upload and chat endpoints are unlimited; a script can burn Gemini quota or fill the bucket.                                                                                                                   | no limiter mounted in the server                                  |
-| 4   | **Log noise**                         | Multer `console.log("file", file)` prints the whole file object; the worker prints `console.log("values", values)`, i.e. every 384-dim vector per job.                                                        | `lib/multer/index.ts`, `apps/worker/src/index.ts`                 |
-| 5   | **No auto-rename of chats**           | Every new chat is created as **"Untitled chat"** and stays that way until renamed by hand, so the sidebar fills with identical titles. A one-line title generated from the first question is the obvious fix. | `apps/web/app/dashboard/page.tsx` (`createChat("Untitled chat")`) |
-| 6   | **Observability is `console.log`**    | No structured logs, no job metrics, no trace of which retrieval arm produced a chunk.                                                                                                                         | server + worker                                                   |
-| 7   | **Performance unmeasured**            | No page cap, whole PDF in RAM, all vectors in one `INSERT`. No numbers on ingestion time for a long PDF.                                                                                                      | worker pipeline                                                   |
-| 8   | **No ANN index on the vector column** | `<=>` is an exact scan. Fine at this scale, linear as the corpus grows.                                                                                                                                       | `document_chunk.embedding`                                        |
-| 9   | **Sidebar search not wired**          | The input renders but filters nothing.                                                                                                                                                                        | `apps/web/components/app-sidebar.tsx`                             |
+| #   | Gap                                   | Why it matters                                                                                                                                         | Where                                             |
+| --- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| 1   | **Automated tests — zero files**      | The brief asks for retrieval/grounding/security coverage. `pnpm test` does nothing. Verification so far is live scripts, not repo tests.               | nothing to point at — that's the problem          |
+| 2   | **No upload size / page limit**       | A 200 MB PDF is accepted into memory, then the whole file is parsed, chunked, and embedded in memory. Easy DoS and OOM.                                | `apps/server/src/lib/multer/index.ts`             |
+| 3   | **No rate limiting**                  | Upload and chat endpoints are unlimited; a script can burn Gemini quota or fill the bucket.                                                            | no limiter mounted in the server                  |
+| 4   | **Log noise**                         | Multer `console.log("file", file)` prints the whole file object; the worker prints `console.log("values", values)`, i.e. every 384-dim vector per job. | `lib/multer/index.ts`, `apps/worker/src/index.ts` |
+| 5   | **Observability is `console.log`**    | No structured logs, no job metrics, no trace of which retrieval arm produced a chunk.                                                                  | server + worker                                   |
+| 6   | **Performance unmeasured**            | No page cap, whole PDF in RAM, all vectors in one `INSERT`. No numbers on ingestion time for a long PDF.                                               | worker pipeline                                   |
+| 7   | **No ANN index on the vector column** | `<=>` is an exact scan. Fine at this scale, linear as the corpus grows.                                                                                | `document_chunk.embedding`                        |
+| 8   | **Sidebar search not wired**          | The input renders but filters nothing.                                                                                                                 | `apps/web/components/app-sidebar.tsx`             |
 
 ### Verification
 
 | #   | Gap                                             | Notes                                                                                                                                                                                    |
 | --- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 10  | **Bordered-table PDFs only for the table test** | Verified with a generated PDF whose grid is drawn with vector strokes. Whitespace-aligned tables fall back to flattened text; merged cells and wrapped rows can still produce odd cells. |
-| 11  | **No live prompt-injection run**                | Rules, delimiters, and the system channel are in place, but no document containing an actual injected instruction has been pushed through end to end.                                    |
+| 9   | **Bordered-table PDFs only for the table test** | Verified with a generated PDF whose grid is drawn with vector strokes. Whitespace-aligned tables fall back to flattened text; merged cells and wrapped rows can still produce odd cells. |
+| 10  | **No live prompt-injection run**                | Rules, delimiters, and the system channel are in place, but no document containing an actual injected instruction has been pushed through end to end.                                    |
 
 ### Product
 
 | #   | Gap                     | Notes                                                                                      |
 | --- | ----------------------- | ------------------------------------------------------------------------------------------ |
-| 12  | **OAuth end-to-end**    | Providers configured, requires real keys, never tested.                                    |
-| 13  | **Accessibility audit** | Never run. Source pills are buttons with `aria-expanded`, so it is not starting from zero. |
-| 14  | **No OCR**              | Scanned PDFs fail as `PDF_PARSE_FAILED` by design rather than producing garbage.           |
+| 11  | **OAuth end-to-end**    | Providers configured, requires real keys, never tested.                                    |
+| 12  | **Accessibility audit** | Never run. Source pills are buttons with `aria-expanded`, so it is not starting from zero. |
+| 13  | **No OCR**              | Scanned PDFs fail as `PDF_PARSE_FAILED` by design rather than producing garbage.           |
 
 ### Submission artefacts
 
 | #   | Gap                           |
 | --- | ----------------------------- |
-| 15  | **Demo video** (D5)           |
-| 16  | **Deployed URL** (NFR-9 / D2) |
+| 14  | **Demo video** (D5)           |
+| 15  | **Deployed URL** (NFR-9 / D2) |
 
 ---
 
@@ -243,9 +244,7 @@ and what it cost.
    reviewer will try an oversized file.
 3. **Validate with real inputs** — one of the reviewer's own table PDFs, and a
    document containing an injected instruction.
-4. **Auto-rename chats** — generate a title from the first question so the
-   sidebar is usable.
-5. **Demo video** — end-to-end plus the decision defended hardest (the
+4. **Demo video** — end-to-end plus the decision defended hardest (the
    measured retrieval floor).
-6. **Deploy** and put the URL in the README.
-7. **Accessibility pass** and structured logging.
+5. **Deploy** and put the URL in the README.
+6. **Accessibility pass** and structured logging.
