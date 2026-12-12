@@ -13,7 +13,7 @@ const geistMono = localFont({
 });
 
 const description =
-  "Upload your PDFs and ask questions. Verba finds the passages that matter and answers from them, instead of answering from memory.";
+  "Upload a PDF, ask a question, and read the answer with the passage it came from.";
 
 export const metadata: Metadata = {
   // Read directly rather than through the zod env module, which throws at
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_FRONTEND_URL ?? "http://localhost:3000",
   ),
   title: {
-    default: "Verba — Stop re-reading the same 40 pages",
+    default: "Verba — Ask the PDF. Get the page.",
     template: "%s · Verba",
   },
   description,
@@ -30,12 +30,12 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "Verba",
-    title: "Verba — Stop re-reading the same 40 pages",
+    title: "Verba — Ask the PDF. Get the page.",
     description,
   },
   twitter: {
     card: "summary_large_image",
-    title: "Verba — Stop re-reading the same 40 pages",
+    title: "Verba — Ask the PDF. Get the page.",
     description,
   },
   robots: { index: true, follow: true },

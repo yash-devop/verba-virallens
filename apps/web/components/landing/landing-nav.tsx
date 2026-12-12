@@ -7,11 +7,7 @@ import { Button } from "@repo/ui";
 import { VerbaLogo } from "@/components/logos/verba-long";
 import { cn } from "@/lib/cn";
 
-const LINKS = [
-  { href: "#how-it-works", label: "How it works" },
-  { href: "#features", label: "Features" },
-  { href: "#faq", label: "FAQ" },
-];
+const LINKS = [{ href: "#faq", label: "FAQ" }];
 
 export function LandingNav() {
   const [scrolled, setScrolled] = useState(false);
@@ -56,7 +52,7 @@ export function LandingNav() {
             className="hidden sm:inline-flex"
             render={<Link href="/login">Sign in</Link>}
           />
-          <Button size="sm" render={<Link href="/signup">Get started</Link>} />
+          <Button size="sm" render={<Link href="/signup">Start free</Link>} />
         </div>
       </div>
     </header>
