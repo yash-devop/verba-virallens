@@ -6,7 +6,7 @@
 
 - User uploads PDFs → they're stored in S3 and queued for processing.
 - A BullMQ **worker** downloads the file, parses text, chunks it, generates embeddings, and stores chunks + vectors in Postgres (pgvector).
-- The **server** runs hybrid retrieval (vector + full-text, scoped to the chat's attached docs, latest READY versions only, with a relevance floor) and streams a Gemini response to the web client.
+- The **server** runs vector retrieval (cosine, scoped to the chat's attached docs, latest READY versions only, with a relevance floor) and streams a Gemini response to the web client.
 - The **web** app is the chat UI (composer, message list, documents popover, sidebar).
 
 ## Monorepo layout
@@ -77,12 +77,73 @@ Local dev uses Docker for **only** db + redis (`pnpm compose:infra`); server/wor
 5. Sending a message: server generates an embedding for the question, finds the 5 closest chunks via `<=>` (cosine) over chunks belonging to the chat's attached docs (`chat_document` join) with `status = 'READY'`, builds a grounded prompt with conversation history, and streams the Gemini answer (SSE) back to the client.
 6. Attaching (`POST /api/v1/chats/:chatId/documents/attach`) and detaching (`DELETE /api/v1/chats/:chatId/documents/:documentId/detach`) only create/remove the `chat_document` join row (detach keeps the file in the library). `DELETE /api/v1/chats/:chatId/documents/:documentId` is the hard delete (S3 file + DB row).
 
+## Server folder structure
+
+One folder per feature under `apps/server/src/modules/`, with the same shape in every module:
+
+```
+apps/server/src/
+├── index.ts                  # bootstrap: express, cors, better-auth, routers
+├── express.d.ts
+├── lib/                      # infrastructure only — no feature logic
+│   ├── better-auth/
+│   ├── bullmq/
+│   ├── cors/
+│   ├── mail/
+│   ├── multer/
+│   └── redis/
+├── middlewares/
+│   ├── auth.middleware.ts
+│   ├── chat-access.middleware.ts
+│   └── error.middleware.ts
+└── modules/
+    ├── version.routes.ts     # mounts every module router under /api/v1
+    ├── chat/
+    │   ├── chat.route.ts
+    │   ├── chat.controller.ts
+    │   ├── chat.service.ts
+    │   ├── chat.repository.ts
+    │   └── lib/
+    │       └── title.ts
+    ├── chat-message/
+    │   ├── message.route.ts
+    │   ├── message.controller.ts
+    │   ├── message.service.ts
+    │   ├── message.repository.ts
+    │   └── lib/
+    │       ├── intent.ts
+    │       ├── prompt.ts
+    │       └── types.ts
+    ├── document-processing/
+    │   ├── document.route.ts
+    │   ├── document.controller.ts
+    │   ├── document.service.ts
+    │   └── document.repository.ts
+    └── llm/
+        └── llm.service.ts    # no routes; called by other services only
+```
+
+**Rules:**
+
+- **One module = one feature.** Root file names are prefixed with the module (`chat.*`, `message.*`, `document.*`). Inside `lib/` the prefix is dropped because the folder already provides context.
+- **Four layers, one direction:** `route → controller → service → repository`. A controller never calls a repository directly; a service never touches `req`/`res`; a repository never contains business rules.
+- **`*.route.ts`** — paths, middleware order, and controller wiring only.
+- **`*.controller.ts`** — read `req`, call exactly one service method, return `{ status, data, message, error: null }`. Validate with `@repo/schemas`. No Prisma, no business decisions.
+- **`*.service.ts`** — business logic and orchestration. May call repositories, `LLMService`, queue/S3 helpers, and other services. Never imports the `prisma` client (it may import `Prisma` types).
+- **`*.repository.ts`** — the only place `prisma` is imported and the only place raw SQL lives. One exported function per query, named for the query (`findChatById`, `findClosestChunks`). No `AppError`, no validation, no HTTP concerns. Scope every query by `userId` where the model allows it.
+- **`lib/`** — pure helpers and module types (`prompt.ts`, `intent.ts`, `title.ts`, `types.ts`). No DB, no services, no Express types. Types shared by more than one layer live here, not in the service.
+- **No helper functions inside a service file.** The service object is the only thing in `*.service.ts`; anything reusable goes in `lib/`.
+- **No `assertChat` / `ensureX` database helpers.** Enforce ownership once with `requireChatAccess` on the route and with `userId` predicates in repository queries. Do not re-check ownership inside services.
+- **Middleware that needs data** (e.g. `requireChatAccess`) calls a repository, never Prisma directly.
+- **Constants** owned by one flow (retrieval floor, context cap, refusal text) stay at the top of the service that owns them.
+- **Adding a module:** create the folder, add the four layer files and `lib/` only if there are pure helpers, then register the router in `modules/version.routes.ts`.
+
 ## Server conventions
 
-- **Modules** are feature-scoped: each has `*.route.ts`, `*.controller.ts`, `*.service.ts` (e.g. `modules/chat/`, `modules/chat-message/`, `modules/document-processing/`, `modules/llm/`). Register new routers in `modules/version.routes.ts`.
-- **Auth**: every route uses `authMiddleware` (sets `req.user`). Guard every query with `userId` — never trust `chatId`/`documentId` alone.
+- **Structure:** follow [Server folder structure](#server-folder-structure) for every module — do not add layers or helper files ad hoc.
+- **Auth**: every route uses `authMiddleware` (sets `req.user`). Chat-scoped routes also use `requireChatAccess`; every query is still scoped by `userId` — never trust `chatId`/`documentId` alone. Do not add ownership-lookup helpers inside services.
 - **Response envelope** (success): `{ status, data, message, error: null }`. Errors: throw `AppError(msg, status, code, meta?)` and let `errorMiddleware` format `{ status, error: { code, message }, meta }` (also handles Zod and Prisma errors).
-- Shared prisma: `import { prisma, Prisma } from "@repo/db"`.
+- The `prisma` client is imported only in `*.repository.ts`. Services may use `Prisma` types but never query directly. Middleware that needs a lookup (e.g. `requireChatAccess`) goes through a repository too.
 - LLM access via `LLMService` in `modules/llm/llm.service.ts` (`generateAnswer`, `generateAnswerStream`) — never call Gemini directly elsewhere.
 
 ## Web conventions

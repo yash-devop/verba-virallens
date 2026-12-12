@@ -152,7 +152,7 @@ hardening, tests, and the demo artefacts — all tracked in §8.**
 
 | Gap from the first pass                                  | Now                                                                                                                                      |
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Message paths loaded a chat by `id` only                 | `authMiddleware` → `userId` on every route; `assertChatAccess` before any read/write                                                     |
+| Message paths loaded a chat by `id` only                 | `authMiddleware` → `userId` on every route; chat-scoped routes run `requireChatAccess`, and retrieval SQL filters `userId`               |
 | Upload linked a document to any `chatId`                 | `uploadDocuments` verifies `chat.findFirst({ id, userId })` before creating the row                                                      |
 | No page numbers, so no page-level citation possible      | `DocumentChunk.pageNumber`, written per page by the worker                                                                               |
 | Responses never exposed document name / page / snippet   | `citations` SSE event + `ChatMessage.citations` + source pills with expandable snippets                                                  |

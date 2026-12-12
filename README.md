@@ -272,10 +272,11 @@ decision I got wrong first — see [`docs/AI-USAGE.md`](docs/AI-USAGE.md).
 ## How this was built with AI
 
 The repo carries a persistent instruction file (`AGENTS.md`) describing the
-architecture, conventions, and the rules the agent must follow — service /
-controller / query-hook shapes, response envelope, "no comments unless asked",
-which component library to use. Work was done feature by feature, each one
-type-checked, linted, and verified against the running stack rather than mocks.
+architecture, conventions, and the rules the agent must follow — route /
+controller / service / repository shapes, response envelope, "no comments
+unless asked", which component library to use. Work was done feature by feature,
+each one type-checked, linted, and verified against the running stack rather
+than mocks.
 
 Full write-up, including the main system prompt and **one place the AI was
 wrong**: [`docs/AI-USAGE.md`](docs/AI-USAGE.md).

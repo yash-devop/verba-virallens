@@ -19,9 +19,10 @@ is the thing that keeps a long session consistent. It contains:
   place (`apps/server` for API, `packages/ui` for components, …).
 - **Conventions that are easy to get wrong** — the response envelope
   (`{ status, data, message, error: null }`), the module shape
-  (`*.route.ts` / `*.controller.ts` / `*.service.ts`), "every query is scoped by
-  `userId`", "LLM access only through `LLMService`", "never call
-  `window.alert`, use the toast system", "don't add comments unless asked".
+  (`*.route.ts` / `*.controller.ts` / `*.service.ts` / `*.repository.ts`),
+  "every query is scoped by `userId`", "LLM access only through `LLMService`",
+  "never call `window.alert`, use the toast system", "don't add comments unless
+  asked".
 - **Where things live** — query keys, hooks, Prisma schema split, env packages.
 - **The rules I care about most** — e.g. reset per-route state with `key`
   remounts instead of `setState` in an effect, because lint enforces
